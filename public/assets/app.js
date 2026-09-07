@@ -84,7 +84,15 @@ function setupTabs() {
 
 async function loadLinkedProfiles(memberships, signal) {
   const loadedProfiles = new Map();
+  const knownMemberships = new Map();
   const attempted = new Set();
+  const rememberMemberships = (items) => {
+    for (const membership of items || []) {
+      if (!membership?.membershipId) continue;
+      knownMemberships.set(profileKey(membership), membership);
+    }
+  };
+  rememberMemberships(memberships);
   const loadBatch = async (batch) => {
     const unique = batch.filter((membership) => {
       const key = profileKey(membership);
@@ -104,6 +112,7 @@ async function loadLinkedProfiles(memberships, signal) {
   const initialProfiles = await loadBatch(memberships);
   const discovered = initialProfiles.flatMap((profile) => profile.linkedProfiles || [])
     .filter((membership) => membership.isPublic !== false);
+  rememberMemberships(discovered);
   await loadBatch(discovered);
   if (signal?.aborted) throw new DOMException("Search cancelled.", "AbortError");
 
@@ -111,7 +120,11 @@ async function loadLinkedProfiles(memberships, signal) {
     throw new Error("The linked profiles were found, but their public Destiny data could not be loaded.");
   }
 
-  state.profiles = loadedProfiles;
+  const resolvedProfiles = resolveCrossSaveProfiles(
+    [...loadedProfiles.values()],
+    [...knownMemberships.values()]
+  );
+  state.profiles = new Map(resolvedProfiles.map((profile) => [profileKey(profile), profile]));
   renderPlatformFilter();
   selectScope("overall");
   emptyState.hidden = true;
@@ -119,7 +132,9 @@ async function loadLinkedProfiles(memberships, signal) {
   viewTabs.hidden = false;
   modeStack.hidden = false;
   const count = state.profiles.size;
-  setStatus(`${count} linked profile${count === 1 ? "" : "s"} loaded.`, false);
+  const projectedCount = resolvedProfiles.filter((profile) => profile.account?.isCrossSaveProjection).length;
+  const crossSaveNote = projectedCount ? ` ${projectedCount} resolved through Cross Save.` : "";
+  setStatus(`${count} linked platform${count === 1 ? "" : "s"} loaded.${crossSaveNote}`, false);
   animateDashboard("is-entering");
   document.querySelector("#account-name").focus({ preventScroll: true });
 }
@@ -164,7 +179,9 @@ function selectScope(scope) {
   const consolidated = profile.scope?.profileCount || 1;
   scopeSummary.textContent = scope === "overall"
     ? `${consolidated} data source${consolidated === 1 ? "" : "s"} consolidated`
-    : `${profile.account.membershipTypeName} profile`;
+    : profile.account.isCrossSaveProjection
+      ? `${profile.account.membershipTypeName} linked via ${profile.account.dataMembershipTypeName} Cross Save`
+      : `${profile.account.membershipTypeName} profile`;
   renderProfile(profile);
   if (!profileContent.hidden) animateDashboard("is-switching");
 }
@@ -173,7 +190,9 @@ function renderProfile(profile) {
   const primaryCharacter = profile.characters[0];
   document.querySelector("#account-name").textContent = profile.account.displayName || "Guardian";
   document.title = `${profile.account.displayName || "Guardian"} | Guardian Field Ledger`;
-  document.querySelector("#account-platform").textContent = profile.account.membershipTypeName || "Destiny";
+  document.querySelector("#account-platform").textContent = profile.account.isCrossSaveProjection
+    ? `${profile.account.membershipTypeName} (Cross Save)`
+    : profile.account.membershipTypeName || "Destiny";
   document.querySelector("#updated-at").textContent = profile.updatedAt ? `Updated ${formatDate(profile.updatedAt)}` : "Live public data";
   document.querySelector("#character-count").textContent = `${profile.characters.length} active character${profile.characters.length === 1 ? "" : "s"}`;
   document.querySelector("#link-count").textContent = `${profile.linkedProfiles.length || 0} linked profile${profile.linkedProfiles.length === 1 ? "" : "s"}`;
@@ -652,6 +671,49 @@ function platformOptions(profiles) {
   return [...options.values()].sort((a, b) => a.membershipTypeName.localeCompare(b.membershipTypeName));
 }
 
+function resolveCrossSaveProfiles(loadedProfiles, knownMemberships) {
+  const resolved = new Map((loadedProfiles || []).filter(Boolean).map((profile) => [profileKey(profile), profile]));
+  const availableProfiles = [...resolved.values()];
+
+  for (const membership of knownMemberships || []) {
+    const key = profileKey(membership);
+    const overrideType = Number(membership?.crossSaveOverride || 0);
+    if (!membership?.membershipId || resolved.has(key) || overrideType <= 0) continue;
+
+    const source = availableProfiles.find((profile) => Number(profile.account?.membershipType) === overrideType);
+    if (!source) continue;
+
+    const membershipType = Number(membership.membershipType);
+    const membershipTypeName = membership.membershipTypeName || "Destiny";
+    const dataMembershipTypeName = source.account?.membershipTypeName || "Destiny";
+    resolved.set(key, {
+      ...source,
+      account: {
+        ...source.account,
+        membershipType,
+        membershipTypeName,
+        membershipId: String(membership.membershipId),
+        displayName: membership.displayName || source.account?.displayName || "Guardian",
+        crossSaveOverride: overrideType,
+        isCrossSaveProjection: true,
+        dataMembershipType: Number(source.account?.membershipType),
+        dataMembershipTypeName
+      },
+      warnings: uniqueBy([
+        ...(source.warnings || []),
+        `${membershipTypeName} is linked through Cross Save; Bungie reports its current character stats through ${dataMembershipTypeName}.`
+      ], (warning) => warning),
+      storage: {
+        ...(source.storage || {}),
+        persisted: false,
+        reason: "cross_save_projection"
+      }
+    });
+  }
+
+  return [...resolved.values()];
+}
+
 function aggregateProfiles(inputProfiles) {
   const profiles = deduplicateCrossSaveProfiles(inputProfiles || []);
   if (!profiles.length) return null;
@@ -837,4 +899,4 @@ function escapeHtml(value) {
   })[char]);
 }
 
-export { aggregateProfiles, deduplicateCrossSaveProfiles, platformOptions, profileKey };
+export { aggregateProfiles, deduplicateCrossSaveProfiles, platformOptions, profileKey, resolveCrossSaveProfiles };

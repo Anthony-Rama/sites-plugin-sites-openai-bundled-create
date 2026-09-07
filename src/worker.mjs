@@ -126,7 +126,7 @@ async function handleStats(request, env, requestId, startedAt) {
   const body = await readJson(request);
   const membershipType = parseMembershipType(body.membershipType, false);
   const membershipId = parseMembershipId(body.membershipId);
-  const cacheKey = `stats:v2:${membershipType}:${membershipId}`;
+  const cacheKey = `stats:v3:${membershipType}:${membershipId}`;
   const subjectKey = `${membershipType}:${membershipId}`;
 
   try {
@@ -134,7 +134,7 @@ async function handleStats(request, env, requestId, startedAt) {
     const [profileResult, historyResult, linkedResult, clanResult] = await Promise.allSettled([
       bungieFetch(env, `/Destiny2/${membershipType}/Profile/${membershipId}/?components=${PROFILE_COMPONENTS}`),
       loadHistoricalStats(env, membershipType, membershipId),
-      bungieFetch(env, `/Destiny2/${membershipType}/Profile/${membershipId}/LinkedProfiles/`),
+      bungieFetch(env, `/Destiny2/${membershipType}/Profile/${membershipId}/LinkedProfiles/?getAllMemberships=true`),
       bungieFetch(env, `/GroupV2/User/${membershipType}/${membershipId}/0/1/`)
     ]);
 
@@ -658,6 +658,7 @@ async function getExoticCollectibleHashes(env, rootHash) {
 
 function summarizeLinkedProfiles(response) {
   const profiles = response?.profiles || response?.destinyMemberships || [];
+  const primaryMembershipId = String(response?.primaryMembershipId || "");
   return profiles.map((profile) => ({
     membershipType: Number(profile.membershipType),
     membershipTypeName: membershipNames.get(Number(profile.membershipType)) || "Destiny",
@@ -665,7 +666,11 @@ function summarizeLinkedProfiles(response) {
     displayName: formatDisplayName(profile),
     iconPath: absoluteBungiePath(profile.iconPath),
     isPublic: profile.isPublic !== false,
-    crossSaveOverride: Number(profile.crossSaveOverride || 0)
+    crossSaveOverride: Number(profile.crossSaveOverride || 0),
+    applicableMembershipTypes: Array.isArray(profile.applicableMembershipTypes)
+      ? profile.applicableMembershipTypes.map(Number).filter(Number.isFinite)
+      : [],
+    isCrossSavePrimary: Boolean(primaryMembershipId) && primaryMembershipId === String(profile.membershipId || profile.destinyMembershipId || "")
   })).filter((profile) => profile.membershipId).slice(0, 8);
 }
 

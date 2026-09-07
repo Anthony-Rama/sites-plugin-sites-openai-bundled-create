@@ -11,7 +11,8 @@ import {
   aggregateProfiles,
   deduplicateCrossSaveProfiles,
   platformOptions,
-  profileKey
+  profileKey,
+  resolveCrossSaveProfiles
 } from "../public/assets/app.js";
 
 test("responses include correlation and timing headers", async () => {
@@ -145,4 +146,32 @@ test("cross-save profiles with the same character set are not double counted", (
   assert.equal(overall.linkedProfiles.length, 2);
   assert.equal(overall.activity.raidClears, 4);
   assert.equal(overall.totals.timePlayedMinutes, 60);
+});
+
+test("cross-save memberships remain selectable when their direct profile is unavailable", () => {
+  const playstation = profile({
+    type: 2,
+    id: "200",
+    platform: "PlayStation",
+    characterId: "active",
+    minutes: 180,
+    raids: 8,
+    pvpKills: 12,
+    pvpDeaths: 6
+  });
+  const resolved = resolveCrossSaveProfiles([playstation], [{
+    membershipType: 3,
+    membershipTypeName: "Steam",
+    membershipId: "300",
+    displayName: "Guardian#1234",
+    crossSaveOverride: 2
+  }]);
+
+  assert.equal(resolved.length, 2);
+  const steam = resolved.find((item) => item.account.membershipType === 3);
+  assert.equal(steam.account.membershipTypeName, "Steam");
+  assert.equal(steam.account.dataMembershipTypeName, "PlayStation");
+  assert.equal(steam.account.isCrossSaveProjection, true);
+  assert.equal(steam.activity.raidClears, 8);
+  assert.equal(aggregateProfiles(resolved).activity.raidClears, 8);
 });
