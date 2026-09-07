@@ -1564,6 +1564,271 @@ button:disabled {
   font-size: 0.88rem;
 }
 
+.journey-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.journey-summary article {
+  position: relative;
+  display: grid;
+  min-height: 94px;
+  padding: 16px;
+  align-content: space-between;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: rgba(12, 16, 18, 0.86);
+}
+
+.journey-summary article::before {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 2px;
+  background: linear-gradient(90deg, var(--gold-bright), transparent 70%);
+  content: "";
+}
+
+.journey-summary span,
+.journey-event article span,
+.achievement-card span {
+  color: var(--dim);
+  font-size: 0.65rem;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.journey-summary strong {
+  font-family: "Arial Narrow", "Helvetica Neue", sans-serif;
+  font-size: 1.4rem;
+  font-weight: 500;
+  text-transform: uppercase;
+}
+
+.journey-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(290px, 0.38fr);
+  gap: 34px;
+  align-items: start;
+}
+
+.journey-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.journey-legend span {
+  position: relative;
+  padding-left: 13px;
+  color: var(--muted);
+  font-size: 0.66rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.journey-legend span::before {
+  position: absolute;
+  top: 3px;
+  left: 0;
+  width: 7px;
+  height: 7px;
+  border: 1px solid var(--gold-bright);
+  content: "";
+  transform: rotate(45deg);
+}
+
+.journey-legend .is-verified::before {
+  border-radius: 50%;
+  border-color: var(--arc);
+  background: var(--arc);
+  box-shadow: 0 0 9px rgba(121, 215, 242, 0.62);
+  transform: none;
+}
+
+.journey-timeline {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.journey-event {
+  display: grid;
+  grid-template-columns: 100px 28px minmax(0, 1fr);
+  min-height: 132px;
+  gap: 13px;
+  opacity: 1;
+  transition: opacity 180ms ease, filter 180ms ease;
+}
+
+.journey-event.before,
+.journey-event.after {
+  opacity: 0.45;
+  filter: saturate(0.45);
+}
+
+.journey-event > time {
+  padding-top: 18px;
+  color: var(--muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.68rem;
+  text-align: right;
+  text-transform: uppercase;
+}
+
+.journey-node {
+  position: relative;
+  display: block;
+}
+
+.journey-node::before {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 1px;
+  background: linear-gradient(var(--line-bright), var(--line));
+  content: "";
+}
+
+.journey-node::after {
+  position: absolute;
+  top: 20px;
+  left: 50%;
+  width: 10px;
+  height: 10px;
+  border: 1px solid var(--gold);
+  background: var(--ink-soft);
+  content: "";
+  transform: translateX(-50%) rotate(45deg);
+}
+
+.journey-event.verified .journey-node::after {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border-color: var(--arc);
+  background: var(--arc);
+  box-shadow: 0 0 14px rgba(121, 215, 242, 0.68);
+  transform: translateX(-50%);
+  animation: status-pulse 1.8s ease-in-out infinite;
+}
+
+.journey-event article {
+  position: relative;
+  min-width: 0;
+  margin-bottom: 10px;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-left: 2px solid var(--gold);
+  border-radius: 3px;
+  background: linear-gradient(90deg, rgba(215, 183, 101, 0.055), rgba(15, 18, 20, 0.84) 34%);
+}
+
+.journey-event.verified article {
+  border-left-color: var(--arc);
+  background: linear-gradient(90deg, rgba(121, 215, 242, 0.09), rgba(15, 18, 20, 0.9) 38%);
+}
+
+.journey-event article > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.journey-event article b {
+  color: var(--arc);
+  font-size: 0.62rem;
+  text-transform: uppercase;
+}
+
+.journey-event.release.active article b {
+  color: var(--gold-bright);
+}
+
+.journey-event h4 {
+  margin: 7px 0 5px;
+  font-family: "Arial Narrow", "Helvetica Neue", sans-serif;
+  font-size: 1.35rem;
+  font-weight: 500;
+  text-transform: uppercase;
+}
+
+.journey-event p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.78rem;
+  line-height: 1.5;
+}
+
+.journey-legacy {
+  position: sticky;
+  top: 202px;
+  min-width: 0;
+}
+
+.achievement-grid {
+  display: grid;
+  gap: 8px;
+}
+
+.achievement-card {
+  position: relative;
+  display: grid;
+  min-height: 108px;
+  padding: 14px 15px;
+  align-content: space-between;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--surface);
+}
+
+.achievement-card::before {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 3px;
+  background: var(--achievement-tone, var(--gold));
+  box-shadow: 0 0 14px var(--achievement-tone, var(--gold));
+  content: "";
+}
+
+.achievement-card.solar { --achievement-tone: var(--solar); }
+.achievement-card.arc { --achievement-tone: var(--arc); }
+.achievement-card.strand { --achievement-tone: var(--strand); }
+.achievement-card.crimson { --achievement-tone: var(--crimson); }
+.achievement-card.gold { --achievement-tone: var(--gold-bright); }
+.achievement-card.void { --achievement-tone: var(--void-accent); }
+
+.achievement-card strong {
+  font-family: "Arial Narrow", "Helvetica Neue", sans-serif;
+  font-size: 1.2rem;
+  font-weight: 500;
+  text-transform: uppercase;
+}
+
+.achievement-card small {
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+
+.journey-note {
+  margin: 12px 0 0;
+  padding: 11px 12px;
+  border-left: 2px solid var(--dim);
+  color: var(--muted);
+  background: rgba(255, 255, 255, 0.025);
+  font-size: 0.72rem;
+  line-height: 1.5;
+}
+
 .profile-content.is-entering > * {
   animation: content-rise 520ms ease-out both;
 }
@@ -1692,7 +1957,10 @@ button:disabled {
   .platform-filter { justify-content: flex-start; }
   .overview-grid,
   .activity-layout,
-  .collection-layout { grid-template-columns: 1fr; }
+  .collection-layout,
+  .journey-layout { grid-template-columns: 1fr; }
+  .journey-legacy { position: static; }
+  .achievement-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .gear-grid,
   .character-grid { grid-template-columns: 1fr; }
   .snapshot-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1754,12 +2022,19 @@ button:disabled {
   .trend-controls button { flex: 1 1 42%; }
   .snapshot-row { grid-template-columns: 1fr; }
   .snapshot-row time { grid-column: auto; }
+  .journey-summary { grid-template-columns: 1fr; }
+  .journey-event { grid-template-columns: 72px 20px minmax(0, 1fr); gap: 8px; }
+  .journey-event article { padding: 14px; }
+  .journey-event h4 { font-size: 1.1rem; }
+  .journey-event > time { font-size: 0.62rem; }
+  .journey-legend { width: 100%; }
 }
 
 @media (max-width: 420px) {
   .search-row { grid-template-columns: 1fr; }
   .metrics-grid,
   .collection-grid { grid-template-columns: 1fr; }
+  .achievement-grid { grid-template-columns: 1fr; }
   .empty-copy h2 { font-size: 3rem; }
 }
 

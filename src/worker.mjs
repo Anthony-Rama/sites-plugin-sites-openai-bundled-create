@@ -10,7 +10,10 @@ const PROFILE_COMPONENTS = "100,103,104,200,202,204,205,300,304,800,900,1100,130
 const HISTORY_MODES = "2,3,4,5,7,16,18";
 const EXTRA_HISTORY_MODES = ["14", "19", "63", "82"];
 const CACHE_TTL_MS = 45_000;
+const JOURNEY_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 const MANIFEST_TTL_MS = 12 * 60 * 60 * 1000;
+const JOURNEY_PAGE_SIZE = 50;
+const JOURNEY_MAX_PAGE = 511;
 const SEARCH_LIMIT = 10;
 const RATE_LIMIT_WINDOW_MS = 60_000;
 const RATE_LIMIT_REQUESTS = 30;
@@ -82,6 +85,10 @@ export default {
       if (request.method === "POST" && url.pathname === "/api/stats") {
         enforceRateLimit(request);
         return respond(await handleStats(request, env, requestId, startedAt));
+      }
+      if (request.method === "POST" && url.pathname === "/api/journey") {
+        enforceRateLimit(request, Date.now(), 5);
+        return respond(await handleJourney(request, env));
       }
       if (request.method === "GET" && url.pathname === "/api/history") {
         return respond(await handleHistory(request, env));
@@ -250,6 +257,92 @@ async function handleHistory(request, env) {
   const membershipId = parseMembershipId(url.searchParams.get("membershipId"));
   const history = await getProfileHistory(env.DB, membershipType, membershipId, 20);
   return jsonResponse({ history, storageEnabled: Boolean(env.DB) });
+}
+
+async function handleJourney(request, env) {
+  ensureConfigured(env);
+  const body = await readJson(request);
+  const membershipType = parseMembershipType(body.membershipType, false);
+  const membershipId = parseMembershipId(body.membershipId);
+  const cacheKey = `journey:v1:${membershipType}:${membershipId}`;
+  const journey = await cached(cacheKey, async () => {
+    const result = await bungieFetch(env, `/Destiny2/${membershipType}/Profile/${membershipId}/?components=100,200`);
+    const profile = result.Response || {};
+    const characterData = profile?.characters?.data || {};
+    const characterStarts = (await Promise.allSettled(Object.entries(characterData).map(([characterId, character]) => (
+      findOldestRecordedActivity(env, membershipType, membershipId, characterId, character)
+    ))))
+      .filter((entry) => entry.status === "fulfilled" && entry.value)
+      .map((entry) => entry.value)
+      .sort((a, b) => Date.parse(a.period) - Date.parse(b.period));
+    const latestPeriod = profile?.profile?.data?.dateLastPlayed
+      || Object.values(characterData).map((character) => character.dateLastPlayed).filter(Boolean).sort().at(-1)
+      || null;
+
+    return {
+      start: characterStarts[0] || null,
+      latest: latestPeriod ? { period: latestPeriod, label: "Latest recorded activity" } : null,
+      characterStarts,
+      coverage: "retained_characters",
+      note: "Bungie activity history covers retained characters. Deleted characters and most achievement completion dates are not exposed."
+    };
+  }, JOURNEY_CACHE_TTL_MS);
+
+  return jsonResponse({ journey });
+}
+
+async function findOldestRecordedActivity(env, membershipType, membershipId, characterId, character) {
+  const pages = new Map();
+  const loadPage = async (page) => {
+    if (!pages.has(page)) {
+      const result = await bungieFetch(
+        env,
+        `/Destiny2/${membershipType}/Account/${membershipId}/Character/${characterId}/Stats/Activities/?count=${JOURNEY_PAGE_SIZE}&page=${page}`
+      );
+      pages.set(page, Array.isArray(result.Response?.activities) ? result.Response.activities : []);
+    }
+    return pages.get(page);
+  };
+
+  const newestPage = await loadPage(0);
+  if (!newestPage.length) return null;
+
+  let lastPage = 0;
+  let truncated = false;
+  const upperPage = await loadPage(JOURNEY_MAX_PAGE);
+  if (upperPage.length) {
+    lastPage = JOURNEY_MAX_PAGE;
+    truncated = true;
+  } else {
+    let low = 0;
+    let high = JOURNEY_MAX_PAGE;
+    while (high - low > 1) {
+      const middle = Math.floor((low + high) / 2);
+      if ((await loadPage(middle)).length) {
+        low = middle;
+      } else {
+        high = middle;
+      }
+    }
+    lastPage = low;
+  }
+
+  const oldest = (await loadPage(lastPage)).at(-1);
+  if (!oldest?.period) return null;
+  const details = oldest.activityDetails || {};
+  const referenceHash = details.directorActivityHash || details.referenceId;
+  const definition = referenceHash
+    ? await getDefinition(env, "DestinyActivityDefinition", referenceHash).catch(() => null)
+    : null;
+
+  return {
+    period: oldest.period,
+    name: definition?.displayProperties?.name || "Earliest recorded deployment",
+    mode: activityModeNames.get(Number(details.mode)) || "Activity",
+    characterId: String(characterId),
+    className: classNames.get(Number(character?.classType)) || "Unknown",
+    truncated
+  };
 }
 
 async function persistSummary(db, summary) {
@@ -825,9 +918,9 @@ async function getDefinition(env, entityType, hash) {
   return value;
 }
 
-async function cached(key, loader) {
+async function cached(key, loader, ttlMs = CACHE_TTL_MS) {
   const entry = jsonCache.get(key);
-  if (entry && Date.now() - entry.createdAt < CACHE_TTL_MS) {
+  if (entry && Date.now() - entry.createdAt < ttlMs) {
     return entry.value;
   }
   const value = await loader();
@@ -1068,14 +1161,14 @@ function securityHeaders() {
   };
 }
 
-function enforceRateLimit(request, now = Date.now()) {
+function enforceRateLimit(request, now = Date.now(), cost = 1) {
   const forwarded = request.headers.get("cf-connecting-ip") || request.headers.get("x-forwarded-for") || "anonymous";
   const clientKey = forwarded.split(",", 1)[0].trim().slice(0, 64) || "anonymous";
   const existing = requestBuckets.get(clientKey);
   const bucket = !existing || now - existing.startedAt >= RATE_LIMIT_WINDOW_MS
     ? { startedAt: now, count: 0 }
     : existing;
-  bucket.count += 1;
+  bucket.count += Math.max(1, Math.floor(Number(cost) || 1));
   requestBuckets.set(clientKey, bucket);
 
   if (requestBuckets.size > 1_000) {
@@ -1144,6 +1237,7 @@ function renderIndex(origin) {
         <button type="button" data-tab="gear" data-index="03" role="tab" aria-selected="false" aria-controls="panel-gear" tabindex="-1">Gear</button>
         <button type="button" data-tab="activity" data-index="04" role="tab" aria-selected="false" aria-controls="panel-activity" tabindex="-1">Activity</button>
         <button type="button" data-tab="collections" data-index="05" role="tab" aria-selected="false" aria-controls="panel-collections" tabindex="-1">Collections</button>
+        <button type="button" data-tab="journey" data-index="06" role="tab" aria-selected="false" aria-controls="panel-journey" tabindex="-1">Journey</button>
       </nav>
 
       <div class="mode-stack" id="mode-stack" hidden></div>
@@ -1297,6 +1391,48 @@ function renderIndex(origin) {
         </div>
       </section>
 
+      <section class="tab-panel" data-panel="journey" id="panel-journey" role="tabpanel" hidden>
+        <div class="journey-summary" aria-label="Guardian journey summary">
+          <article>
+            <span>First signal</span>
+            <strong id="journey-start">Scanning archive</strong>
+          </article>
+          <article>
+            <span>Observed span</span>
+            <strong id="journey-span">Pending</strong>
+          </article>
+          <article>
+            <span>Release eras crossed</span>
+            <strong id="journey-era-count">Pending</strong>
+          </article>
+        </div>
+        <div class="journey-layout">
+          <section class="panel-block">
+            <div class="section-head">
+              <div>
+                <h3>Guardian journey</h3>
+                <p id="journey-status" role="status" aria-live="polite">Open this view to resolve the earliest retained activity</p>
+              </div>
+              <div class="journey-legend" aria-label="Timeline legend">
+                <span class="is-verified">Guardian record</span>
+                <span class="is-expansion">World release</span>
+              </div>
+            </div>
+            <ol class="journey-timeline" id="journey-timeline"></ol>
+          </section>
+          <aside class="journey-legacy" aria-label="Career milestones">
+            <div class="section-head">
+              <div>
+                <h3>Career milestones</h3>
+                <p>Derived from live all-time totals</p>
+              </div>
+            </div>
+            <div class="achievement-grid" id="achievement-grid"></div>
+            <p class="journey-note" id="journey-note">Bungie does not expose exact completion dates for most Triumphs.</p>
+          </aside>
+        </div>
+      </section>
+
       <div class="warnings" id="warnings" aria-live="polite"></div>
       </div>
     </section>
@@ -1316,6 +1452,7 @@ function escapeHtmlAttribute(value) {
 
 export {
   enforceRateLimit,
+  findOldestRecordedActivity,
   normalizeHistoricalStats,
   parseBungieName,
   summarizeActivity,

@@ -1,11 +1,31 @@
 const state = {
   profile: null,
   profiles: new Map(),
+  journeys: new Map(),
   activeScope: "overall",
   busy: false,
   requestSequence: 0,
-  searchController: null
+  searchController: null,
+  journeyController: null,
+  journeySequence: 0
 };
+
+const destinyReleases = [
+  { date: "2017-09-06", title: "Destiny 2", kind: "Launch", detail: "The Red War began and Guardians answered the call." },
+  { date: "2017-12-05", title: "Curse of Osiris", kind: "Expansion", detail: "Mercury opened and Osiris returned from exile." },
+  { date: "2018-05-08", title: "Warmind", kind: "Expansion", detail: "The campaign moved to Mars and the Warmind Rasputin." },
+  { date: "2018-09-04", title: "Forsaken", kind: "Expansion", detail: "The Tangled Shore and Dreaming City reshaped the hunt." },
+  { date: "2019-10-01", title: "Shadowkeep", kind: "Expansion", detail: "Guardians returned to the Moon and confronted the Pyramid." },
+  { date: "2020-11-10", title: "Beyond Light", kind: "Expansion", detail: "Europa opened and Stasis entered the Guardian arsenal." },
+  { date: "2022-02-22", title: "The Witch Queen", kind: "Expansion", detail: "Savathun's Throne World arrived with weapon crafting." },
+  { date: "2023-02-28", title: "Lightfall", kind: "Expansion", detail: "The war reached Neomuna and Guardians mastered Strand." },
+  { date: "2024-06-04", title: "The Final Shape", kind: "Expansion", detail: "The Pale Heart and Prismatic closed the Light and Darkness saga." },
+  { date: "2025-07-15", title: "The Edge of Fate", kind: "Expansion", detail: "Kepler opened the first chapter of the Fate saga." },
+  { date: "2025-09-09", title: "Ash & Iron", kind: "Major update", detail: "Reclaim and new endgame challenges expanded the Portal era." },
+  { date: "2025-12-02", title: "Renegades", kind: "Expansion", detail: "The Lawless Frontier began a new campaign among the stars." },
+  { date: "2026-03-03", title: "Shadow & Order", kind: "Major update", detail: "The Year of Prophecy entered its final major chapter." },
+  { date: "2026-06-09", title: "Monument of Triumph", kind: "Final update", detail: "Destiny 2's final live-service update celebrated every Guardian legacy." }
+];
 
 const select = (selector) => typeof document === "undefined" ? null : document.querySelector(selector);
 const form = select("#lookup-form");
@@ -29,6 +49,8 @@ async function handleSearch(event) {
   const data = new FormData(form);
   const requestSequence = ++state.requestSequence;
   state.searchController?.abort();
+  state.journeyController?.abort();
+  state.journeys.clear();
   state.searchController = new AbortController();
   setBusy(true, "Resolving linked profiles");
   try {
@@ -66,6 +88,9 @@ function setupTabs() {
         panel.classList.toggle("active", visible);
         panel.hidden = !visible;
         if (visible) replayAnimation(panel, "panel-enter");
+      }
+      if (button.dataset.tab === "journey") {
+        void loadJourneyForActiveScope();
       }
     });
     button.addEventListener("keydown", (event) => {
@@ -125,6 +150,7 @@ async function loadLinkedProfiles(memberships, signal) {
     [...knownMemberships.values()]
   );
   state.profiles = new Map(resolvedProfiles.map((profile) => [profileKey(profile), profile]));
+  state.journeys.clear();
   renderPlatformFilter();
   selectScope("overall");
   emptyState.hidden = true;
@@ -183,6 +209,9 @@ function selectScope(scope) {
       ? `${profile.account.membershipTypeName} linked via ${profile.account.dataMembershipTypeName} Cross Save`
       : `${profile.account.membershipTypeName} profile`;
   renderProfile(profile);
+  if (document.querySelector('[data-tab="journey"]')?.classList.contains("active")) {
+    void loadJourneyForActiveScope();
+  }
   if (!profileContent.hidden) animateDashboard("is-switching");
 }
 
@@ -208,6 +237,7 @@ function renderProfile(profile) {
   renderRecent(profile.recentActivities || []);
   renderExotics(profile.exotics);
   renderCollections(profile);
+  renderJourney(profile, journeyForActiveScope());
   renderWarnings(profile.warnings || []);
 }
 
@@ -532,6 +562,198 @@ function renderCollections(profile) {
   `).join("");
 }
 
+function journeySources() {
+  const profiles = state.profile?.scope?.type === "overall"
+    ? deduplicateCrossSaveProfiles([...state.profiles.values()])
+    : [state.profile].filter(Boolean);
+  const sources = new Map();
+  for (const profile of profiles) {
+    const account = profile.account || {};
+    const membershipType = account.isCrossSaveProjection ? account.dataMembershipType : account.membershipType;
+    const membershipId = account.isCrossSaveProjection ? account.dataMembershipId : account.membershipId;
+    if (!membershipId || Number(membershipType) <= 0) continue;
+    sources.set(`${Number(membershipType)}:${String(membershipId)}`, {
+      membershipType: Number(membershipType),
+      membershipId: String(membershipId)
+    });
+  }
+  return [...sources.values()];
+}
+
+function journeyScopeKey(sources = journeySources()) {
+  return sources.map((source) => `${source.membershipType}:${source.membershipId}`).sort().join("|");
+}
+
+function journeyForActiveScope() {
+  return state.journeys.get(journeyScopeKey()) || null;
+}
+
+async function loadJourneyForActiveScope() {
+  if (!state.profile) return;
+  const sources = journeySources();
+  const scopeKey = journeyScopeKey(sources);
+  if (!scopeKey) return;
+  const existing = state.journeys.get(scopeKey);
+  if (existing) {
+    renderJourney(state.profile, existing);
+    return;
+  }
+
+  const sequence = ++state.journeySequence;
+  state.journeyController?.abort();
+  state.journeyController = new AbortController();
+  renderJourney(state.profile, { loading: true });
+  try {
+    const results = await Promise.all(sources.map((source) => apiPost("/api/journey", source, state.journeyController.signal)));
+    if (sequence !== state.journeySequence || scopeKey !== journeyScopeKey()) return;
+    const journey = combineJourneys(results.map((result) => result.journey));
+    state.journeys.set(scopeKey, journey);
+    renderJourney(state.profile, journey);
+  } catch (error) {
+    if (error.name === "AbortError" || sequence !== state.journeySequence) return;
+    renderJourney(state.profile, { error: error.message || "Journey history is temporarily unavailable." });
+  }
+}
+
+function combineJourneys(journeys) {
+  const characterStarts = journeys.flatMap((journey) => journey?.characterStarts || [])
+    .sort((a, b) => dateValue(a.period) - dateValue(b.period));
+  const latestDates = journeys.map((journey) => journey?.latest?.period).filter(Boolean).sort((a, b) => dateValue(a) - dateValue(b));
+  return {
+    start: characterStarts[0] || null,
+    latest: latestDates.length ? { period: latestDates.at(-1), label: "Latest recorded activity" } : null,
+    characterStarts,
+    coverage: "retained_characters",
+    note: journeys.find((journey) => journey?.note)?.note || "Bungie does not expose exact completion dates for most Triumphs."
+  };
+}
+
+function buildJourneyEvents(profile, journey) {
+  const startDate = journey?.start?.period || null;
+  const latestDate = journey?.latest?.period || profile?.account?.dateLastPlayed || null;
+  const startTime = dateValue(startDate);
+  const latestTime = dateValue(latestDate);
+  const events = destinyReleases.map((release) => {
+    const releaseTime = dateValue(release.date);
+    const relation = startTime && releaseTime < startTime
+      ? "before"
+      : latestTime && releaseTime > latestTime
+        ? "after"
+        : "active";
+    return { ...release, relation, verified: false };
+  });
+
+  if (startDate) {
+    events.push({
+      date: startDate,
+      title: journey.start.name || "Earliest recorded deployment",
+      kind: journey.start.truncated ? "Earliest retained record" : "Journey begins",
+      detail: `${journey.start.className || "Guardian"} / ${journey.start.mode || "Activity"}${journey.start.truncated ? " / Earlier history may exist" : ""}`,
+      relation: "active",
+      verified: true
+    });
+  }
+  if (latestDate) {
+    events.push({
+      date: latestDate,
+      title: "Latest recorded activity",
+      kind: "Current endpoint",
+      detail: `${profile.account.displayName || "Guardian"} was last seen in this selected scope.`,
+      relation: "active",
+      verified: true
+    });
+  }
+
+  return events.sort((a, b) => dateValue(a.date) - dateValue(b.date) || Number(a.verified) - Number(b.verified));
+}
+
+function renderJourney(profile, journey) {
+  const timeline = document.querySelector("#journey-timeline");
+  if (!timeline) return;
+  const events = buildJourneyEvents(profile, journey);
+  const startDate = journey?.start?.period || null;
+  const latestDate = journey?.latest?.period || profile.account.dateLastPlayed || null;
+  const activeReleases = events.filter((event) => !event.verified && event.relation === "active").length;
+
+  document.querySelector("#journey-start").textContent = startDate ? formatTimelineDate(startDate) : journey?.loading ? "Scanning archive" : "Unavailable";
+  document.querySelector("#journey-span").textContent = startDate && latestDate ? formatJourneySpan(startDate, latestDate) : "Awaiting history";
+  document.querySelector("#journey-era-count").textContent = startDate ? `${activeReleases} releases` : "Pending";
+  document.querySelector("#journey-status").textContent = journey?.loading
+    ? "Tracing the earliest retained activity across this scope"
+    : journey?.error
+      ? journey.error
+      : startDate
+        ? "Bungie-verified activity anchors with the complete Destiny 2 release chronology"
+        : "Open this view to resolve the earliest retained activity";
+  document.querySelector("#journey-note").textContent = journey?.note
+    || "Bungie does not expose exact completion dates for most Triumphs or deleted-character history.";
+
+  timeline.innerHTML = events.map((event) => `
+    <li class="journey-event ${event.verified ? "verified" : "release"} ${event.relation}">
+      <time datetime="${escapeHtml(String(event.date))}">${escapeHtml(formatTimelineDate(event.date, event.verified))}</time>
+      <span class="journey-node" aria-hidden="true"></span>
+      <article>
+        <div>
+          <span>${escapeHtml(event.kind)}</span>
+          ${event.verified ? "<b>Verified</b>" : event.relation === "active" ? "<b>Active era</b>" : ""}
+        </div>
+        <h4>${escapeHtml(event.title)}</h4>
+        <p>${escapeHtml(event.detail)}</p>
+      </article>
+    </li>
+  `).join("");
+
+  const achievements = deriveCareerMilestones(profile);
+  document.querySelector("#achievement-grid").innerHTML = achievements.map((achievement) => `
+    <article class="achievement-card ${escapeHtml(achievement.tone)}">
+      <span>${escapeHtml(achievement.category)}</span>
+      <strong>${escapeHtml(achievement.title)}</strong>
+      <small>${escapeHtml(achievement.detail)}</small>
+    </article>
+  `).join("") || `
+    <article class="achievement-card">
+      <span>Live record</span>
+      <strong>Journey in progress</strong>
+      <small>Major milestones appear as public totals cross career thresholds.</small>
+    </article>
+  `;
+}
+
+function deriveCareerMilestones(profile) {
+  const rules = [
+    { category: "Raids", value: numberValue(profile.activity?.raidClears), thresholds: [1, 10, 50, 100], unit: "raid clears", tone: "solar" },
+    { category: "Dungeons", value: numberValue(profile.activity?.dungeons), thresholds: [1, 10, 25, 50], unit: "dungeon clears", tone: "arc" },
+    { category: "Vanguard", value: numberValue(profile.activity?.pveKills), thresholds: [10_000, 100_000, 500_000, 1_000_000], unit: "PvE kills", tone: "strand" },
+    { category: "Crucible", value: numberValue(profile.activity?.pvpMatches), thresholds: [100, 500, 1_000, 5_000], unit: "matches", tone: "crimson" },
+    { category: "Triumphs", value: numberValue(profile.totals?.triumphScore), thresholds: [5_000, 10_000, 25_000, 50_000], unit: "Triumph score", tone: "gold" },
+    { category: "Exotics", value: numberValue(profile.exotics?.acquired), thresholds: [25, 50, 100, 200], unit: "Exotics acquired", tone: "void" }
+  ];
+  return rules.map((rule) => {
+    const threshold = rule.thresholds.filter((value) => rule.value >= value).at(-1);
+    if (!threshold) return null;
+    return {
+      category: rule.category,
+      title: `${formatNumber(threshold)} ${rule.unit}`,
+      detail: `${formatNumber(rule.value)} current total`,
+      tone: rule.tone
+    };
+  }).filter(Boolean);
+}
+
+function formatTimelineDate(value, exact = false) {
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return "Unknown date";
+  return new Intl.DateTimeFormat("en-US", exact
+    ? { month: "short", day: "numeric", year: "numeric" }
+    : { month: "short", year: "numeric" }).format(date);
+}
+
+function formatJourneySpan(start, end) {
+  const days = Math.max(0, (dateValue(end) - dateValue(start)) / 86_400_000);
+  if (days < 365) return `${Math.max(1, Math.round(days / 30.44))} months`;
+  return `${(days / 365.25).toFixed(1)} years`;
+}
+
 function renderWarnings(warnings) {
   const node = document.querySelector("#warnings");
   node.innerHTML = warnings.map((warning) => `<p>${escapeHtml(warning)}</p>`).join("");
@@ -700,6 +922,7 @@ function resolveCrossSaveProfiles(loadedProfiles, knownMemberships) {
         crossSaveOverride: overrideType,
         isCrossSaveProjection: true,
         dataMembershipType: Number(source.account?.membershipType),
+        dataMembershipId: String(source.account?.membershipId || ""),
         dataMembershipTypeName
       },
       warnings: uniqueBy([
@@ -902,4 +1125,12 @@ function escapeHtml(value) {
   })[char]);
 }
 
-export { aggregateProfiles, deduplicateCrossSaveProfiles, platformOptions, profileKey, resolveCrossSaveProfiles };
+export {
+  aggregateProfiles,
+  buildJourneyEvents,
+  deduplicateCrossSaveProfiles,
+  deriveCareerMilestones,
+  platformOptions,
+  profileKey,
+  resolveCrossSaveProfiles
+};

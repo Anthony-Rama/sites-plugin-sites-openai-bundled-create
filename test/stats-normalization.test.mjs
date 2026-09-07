@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   default as worker,
   enforceRateLimit,
+  findOldestRecordedActivity,
   normalizeHistoricalStats,
   parseBungieName,
   summarizeActivity,
@@ -10,7 +11,9 @@ import {
 } from "../src/worker.mjs";
 import {
   aggregateProfiles,
+  buildJourneyEvents,
   deduplicateCrossSaveProfiles,
+  deriveCareerMilestones,
   platformOptions,
   profileKey,
   resolveCrossSaveProfiles
@@ -69,6 +72,45 @@ test("expensive public endpoints enforce a bounded per-client request budget", (
   assert.doesNotThrow(() => enforceRateLimit(request, 61_000));
 });
 
+test("journey requests consume a weighted rate-limit budget", () => {
+  const request = new Request("https://example.test/api/journey", {
+    headers: { "cf-connecting-ip": "203.0.113.51" }
+  });
+  for (let index = 0; index < 6; index += 1) {
+    assert.doesNotThrow(() => enforceRateLimit(request, 2_000, 5));
+  }
+  assert.throws(() => enforceRateLimit(request, 2_000, 5), (error) => error.status === 429);
+});
+
+test("oldest activity lookup finds the final populated history page", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    const page = Number(new URL(url).searchParams.get("page"));
+    const activities = page <= 3 ? [{
+      period: `202${3 - page}-01-01T00:00:00Z`,
+      activityDetails: { mode: 2 }
+    }] : [];
+    return new Response(JSON.stringify({ ErrorCode: 1, Response: { activities } }), {
+      headers: { "content-type": "application/json" }
+    });
+  };
+  try {
+    const result = await findOldestRecordedActivity(
+      { BUNGIE_API_KEY: "test" },
+      1,
+      "4611686018431808745",
+      "2305843009260719293",
+      { classType: 1 }
+    );
+    assert.equal(result.period, "2020-01-01T00:00:00Z");
+    assert.equal(result.className, "Hunter");
+    assert.equal(result.mode, "Story");
+    assert.equal(result.truncated, false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test("account character histories aggregate additive values", () => {
   const history = normalizeHistoricalStats({
     characters: [
@@ -96,6 +138,41 @@ test("activity summary maps Bungie modes and derives PvP K/D", () => {
   assert.equal(activity.pvpDeaths, 200);
   assert.equal(activity.pvpKd, 1.5);
   assert.deepEqual(activity.weapons[0], { label: "Bow", value: 80 });
+});
+
+test("journey timeline combines verified endpoints with every release era", () => {
+  const guardian = profile({
+    type: 1,
+    id: "100",
+    platform: "Xbox",
+    characterId: "a",
+    minutes: 60,
+    raids: 55,
+    pvpKills: 4,
+    pvpDeaths: 2
+  });
+  guardian.activity.pveKills = 125_000;
+  guardian.activity.pvpMatches = 1_200;
+  guardian.activity.dungeons = 28;
+  guardian.totals.triumphScore = 12_000;
+  guardian.exotics = { status: "ready", acquired: 125, total: 200 };
+  const events = buildJourneyEvents(guardian, {
+    start: { period: "2019-02-10T12:00:00Z", name: "First mission", className: "Titan", mode: "Story" },
+    latest: { period: "2026-08-12T12:00:00Z" }
+  });
+
+  assert.equal(events.filter((event) => !event.verified).length, 14);
+  assert.equal(events[0].title, "Destiny 2");
+  assert.equal(events.find((event) => event.title === "Curse of Osiris").relation, "before");
+  assert.equal(events.find((event) => event.title === "The Final Shape").relation, "active");
+  assert.deepEqual(deriveCareerMilestones(guardian).map((item) => item.title), [
+    "50 raid clears",
+    "25 dungeon clears",
+    "100,000 PvE kills",
+    "1,000 matches",
+    "10,000 Triumph score",
+    "100 Exotics acquired"
+  ]);
 });
 
 function profile({ type, id, platform, characterId, minutes, raids, pvpKills, pvpDeaths }) {
@@ -195,6 +272,7 @@ test("cross-save memberships remain selectable when their direct profile is unav
   const steam = resolved.find((item) => item.account.membershipType === 3);
   assert.equal(steam.account.membershipTypeName, "Steam");
   assert.equal(steam.account.dataMembershipTypeName, "PlayStation");
+  assert.equal(steam.account.dataMembershipId, "200");
   assert.equal(steam.account.isCrossSaveProjection, true);
   assert.equal(steam.activity.raidClears, 8);
   assert.equal(aggregateProfiles(resolved).activity.raidClears, 8);
