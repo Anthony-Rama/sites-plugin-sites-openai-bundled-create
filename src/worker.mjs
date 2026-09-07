@@ -67,7 +67,7 @@ export default {
     const url = new URL(request.url);
     try {
       if (request.method === "GET" && url.pathname === "/") {
-        return htmlResponse(renderIndex());
+        return htmlResponse(renderIndex(url.origin));
       }
       if (request.method === "GET" && url.pathname === "/api/config") {
         return jsonResponse({
@@ -1042,7 +1042,8 @@ function securityHeaders() {
   };
 }
 
-function renderIndex() {
+function renderIndex(origin) {
+  const socialImageUrl = `${escapeHtmlAttribute(origin)}/og.png`;
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -1050,6 +1051,14 @@ function renderIndex() {
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Guardian Field Ledger</title>
   <meta name="description" content="Destiny 2 character, activity, collection, clan, and gear dashboard backed by the Bungie API.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Guardian Field Ledger">
+  <meta property="og:description" content="A secure, full-stack Destiny 2 player intelligence dashboard.">
+  <meta property="og:image" content="${socialImageUrl}">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Guardian Field Ledger">
+  <meta name="twitter:description" content="A secure, full-stack Destiny 2 player intelligence dashboard.">
+  <meta name="twitter:image" content="${socialImageUrl}">
   <link rel="stylesheet" href="/assets/app.css">
 </head>
 <body>
@@ -1222,6 +1231,14 @@ function renderIndex() {
   <script type="module" src="/assets/app.js"></script>
 </body>
 </html>`;
+}
+
+function escapeHtmlAttribute(value) {
+  return String(value)
+    .replaceAll("&", "&amp;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;");
 }
 
 export {
