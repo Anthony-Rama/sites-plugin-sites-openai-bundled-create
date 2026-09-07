@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  enforceRateLimit,
   normalizeHistoricalStats,
   parseBungieName,
   summarizeActivity
@@ -23,6 +24,17 @@ test("Bungie names require a display name and numeric discriminator", () => {
   });
   assert.throws(() => parseBungieName("Ada-1"), /Guardian#1234/);
   assert.throws(() => parseBungieName("Ada-1#nope"), /Guardian#1234/);
+});
+
+test("expensive public endpoints enforce a bounded per-client request budget", () => {
+  const request = new Request("https://example.test/api/stats", {
+    headers: { "cf-connecting-ip": "203.0.113.50" }
+  });
+  for (let index = 0; index < 30; index += 1) {
+    assert.doesNotThrow(() => enforceRateLimit(request, 1_000));
+  }
+  assert.throws(() => enforceRateLimit(request, 1_000), (error) => error.status === 429 && error.code === "rate_limited");
+  assert.doesNotThrow(() => enforceRateLimit(request, 61_000));
 });
 
 test("account character histories aggregate additive values", () => {

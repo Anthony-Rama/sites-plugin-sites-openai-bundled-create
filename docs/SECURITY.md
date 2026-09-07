@@ -11,6 +11,7 @@ Primary risks are secret disclosure, upstream abuse, injection, excessive retent
 - The Bungie key exists only in environment configuration and the server-side `X-API-Key` header.
 - `/api/config` reports a boolean configuration state, never the key value.
 - Membership types, membership IDs, Bungie names, and request size are validated and bounded.
+- Bungie-backed search and profile routes enforce a per-client request budget and return `429` before automated traffic can exhaust the upstream quota.
 - SQLite/D1 access uses prepared statements and bounded query limits.
 - Upstream requests have timeouts and controlled error messages.
 - A strict same-origin Content Security Policy allows scripts and styles only from the application.
@@ -39,4 +40,3 @@ Before adding private Bungie data or account actions:
 4. Apply per-user and per-IP rate limiting.
 5. Add user-controlled deletion and a documented retention policy.
 6. Run automated WCAG testing and a manual screen-reader review in CI/release checks.
-

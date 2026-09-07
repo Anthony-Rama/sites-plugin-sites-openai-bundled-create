@@ -12,6 +12,8 @@ const EXTRA_HISTORY_MODES = ["14", "19", "63", "82"];
 const CACHE_TTL_MS = 45_000;
 const MANIFEST_TTL_MS = 12 * 60 * 60 * 1000;
 const SEARCH_LIMIT = 10;
+const RATE_LIMIT_WINDOW_MS = 60_000;
+const RATE_LIMIT_REQUESTS = 30;
 
 const classNames = new Map([[0, "Titan"], [1, "Hunter"], [2, "Warlock"], [3, "Unknown"]]);
 const raceNames = new Map([[0, "Human"], [1, "Awoken"], [2, "Exo"], [3, "Unknown"]]);
@@ -60,6 +62,7 @@ const slotOrder = [
 
 const jsonCache = new Map();
 const manifestEntityCache = new Map();
+const requestBuckets = new Map();
 let exoticNodeCache = null;
 
 export default {
@@ -77,9 +80,11 @@ export default {
         });
       }
       if (request.method === "POST" && url.pathname === "/api/search") {
+        enforceRateLimit(request);
         return await handleSearch(request, env);
       }
       if (request.method === "POST" && url.pathname === "/api/stats") {
+        enforceRateLimit(request);
         return await handleStats(request, env);
       }
       if (request.method === "GET" && url.pathname === "/api/history") {
@@ -1044,6 +1049,31 @@ function securityHeaders() {
   };
 }
 
+function enforceRateLimit(request, now = Date.now()) {
+  const forwarded = request.headers.get("cf-connecting-ip") || request.headers.get("x-forwarded-for") || "anonymous";
+  const clientKey = forwarded.split(",", 1)[0].trim().slice(0, 64) || "anonymous";
+  const existing = requestBuckets.get(clientKey);
+  const bucket = !existing || now - existing.startedAt >= RATE_LIMIT_WINDOW_MS
+    ? { startedAt: now, count: 0 }
+    : existing;
+  bucket.count += 1;
+  requestBuckets.set(clientKey, bucket);
+
+  if (requestBuckets.size > 1_000) {
+    for (const [key, value] of requestBuckets) {
+      if (now - value.startedAt >= RATE_LIMIT_WINDOW_MS) requestBuckets.delete(key);
+    }
+  }
+
+  if (bucket.count > RATE_LIMIT_REQUESTS) {
+    const error = new Error("Request rate exceeded.");
+    error.status = 429;
+    error.code = "rate_limited";
+    error.publicMessage = "Too many profile requests. Try again in a minute.";
+    throw error;
+  }
+}
+
 function renderIndex(origin) {
   const socialImageUrl = `${escapeHtmlAttribute(origin)}/og.png`;
   return `<!doctype html>
@@ -1251,6 +1281,7 @@ function escapeHtmlAttribute(value) {
 }
 
 export {
+  enforceRateLimit,
   normalizeHistoricalStats,
   parseBungieName,
   summarizeActivity
