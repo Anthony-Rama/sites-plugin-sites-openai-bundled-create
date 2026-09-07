@@ -68,34 +68,30 @@ let exoticNodeCache = null;
 export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
+    const startedAt = Date.now();
+    const requestId = crypto.randomUUID();
+    const respond = (response) => operationalResponse(response, requestId, startedAt);
     try {
       if (request.method === "GET" && url.pathname === "/") {
-        return htmlResponse(renderIndex(url.origin));
-      }
-      if (request.method === "GET" && url.pathname === "/api/config") {
-        return jsonResponse({
-          configured: Boolean(getApiKey(env)),
-          manifestLocale: getManifestLocale(env),
-          mode: "read_only_public_profile"
-        });
+        return respond(htmlResponse(renderIndex(url.origin)));
       }
       if (request.method === "POST" && url.pathname === "/api/search") {
         enforceRateLimit(request);
-        return await handleSearch(request, env);
+        return respond(await handleSearch(request, env));
       }
       if (request.method === "POST" && url.pathname === "/api/stats") {
         enforceRateLimit(request);
-        return await handleStats(request, env);
+        return respond(await handleStats(request, env, requestId, startedAt));
       }
       if (request.method === "GET" && url.pathname === "/api/history") {
-        return await handleHistory(request, env);
+        return respond(await handleHistory(request, env));
       }
-      return notFound();
+      return respond(notFound());
     } catch (error) {
-      return jsonResponse({
+      return respond(jsonResponse({
         error: error.publicMessage || "The request could not be completed.",
         code: error.code || "internal_error"
-      }, error.status || 500);
+      }, error.status || 500));
     }
   }
 };
@@ -125,9 +121,7 @@ async function handleSearch(request, env) {
   return jsonResponse({ memberships });
 }
 
-async function handleStats(request, env) {
-  const startedAt = Date.now();
-  const requestId = crypto.randomUUID();
+async function handleStats(request, env, requestId, startedAt) {
   ensureConfigured(env);
   const body = await readJson(request);
   const membershipType = parseMembershipType(body.membershipType, false);
@@ -843,7 +837,7 @@ async function bungieFetch(env, path, init = {}) {
     const error = new Error(data.Message || data.ErrorStatus || "Bungie API request failed.");
     error.status = data.ErrorCode === 5 ? 404 : 502;
     error.code = data.ErrorStatus || "bungie_api_error";
-    error.publicMessage = data.Message || data.ErrorStatus || "Bungie API request failed.";
+    error.publicMessage = "The profile service could not complete this request.";
     throw error;
   }
   return data;
@@ -862,7 +856,7 @@ async function fetchJsonUrl(url, timeoutMs, init = {}) {
       const error = new Error(`Upstream returned ${response.status}`);
       error.status = response.status >= 500 ? 502 : response.status;
       error.code = "upstream_http_error";
-      error.publicMessage = "Bungie API returned an unsuccessful response.";
+      error.publicMessage = "The profile service returned an unsuccessful response.";
       throw error;
     }
     return await response.json();
@@ -871,7 +865,7 @@ async function fetchJsonUrl(url, timeoutMs, init = {}) {
       const timeoutError = new Error("Bungie API request timed out.");
       timeoutError.status = 504;
       timeoutError.code = "upstream_timeout";
-      timeoutError.publicMessage = "Bungie API request timed out.";
+      timeoutError.publicMessage = "The profile service timed out.";
       throw timeoutError;
     }
     throw error;
@@ -946,7 +940,7 @@ function ensureConfigured(env) {
     const error = new Error("BUNGIE_API_KEY is not configured.");
     error.status = 503;
     error.code = "missing_bungie_api_key";
-    error.publicMessage = "BUNGIE_API_KEY is not configured for this deployment.";
+    error.publicMessage = "The profile service is temporarily unavailable.";
     throw error;
   }
 }
@@ -1036,6 +1030,17 @@ function jsonResponse(body, status = 200, extraHeaders = {}) {
   });
 }
 
+function operationalResponse(response, requestId, startedAt) {
+  const headers = new Headers(response.headers);
+  headers.set("x-request-id", requestId);
+  headers.set("server-timing", `app;dur=${Math.max(0, Date.now() - startedAt)}`);
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers
+  });
+}
+
 function notFound() {
   return jsonResponse({ error: "Not found.", code: "not_found" }, 404);
 }
@@ -1082,7 +1087,7 @@ function renderIndex(origin) {
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Guardian Field Ledger</title>
-  <meta name="description" content="Destiny 2 character, activity, collection, clan, and gear dashboard backed by the Bungie API.">
+  <meta name="description" content="Destiny 2 character, activity, collection, clan, and gear intelligence across linked platforms.">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Guardian Field Ledger">
   <meta property="og:description" content="A secure, full-stack Destiny 2 player intelligence dashboard.">
@@ -1114,7 +1119,6 @@ function renderIndex(origin) {
       </form>
 
       <div class="status-stack">
-        <div class="status-pill" id="config-status">Checking API status</div>
         <div class="status-pill muted" id="request-status">Enter a Bungie name to begin</div>
       </div>
 
@@ -1157,7 +1161,7 @@ function renderIndex(origin) {
         </div>
         <div class="hero-copy">
           <p class="eyebrow" id="account-platform">Guardian profile</p>
-          <h2 id="account-name">Guardian</h2>
+          <h2 id="account-name" tabindex="-1">Guardian</h2>
           <div class="hero-meta" id="hero-meta"></div>
         </div>
         <time id="updated-at">Live public data</time>

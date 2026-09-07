@@ -2,15 +2,16 @@ const state = {
   profile: null,
   profiles: new Map(),
   activeScope: "overall",
-  configured: false,
-  busy: false
+  busy: false,
+  requestSequence: 0,
+  searchController: null
 };
 
 const select = (selector) => typeof document === "undefined" ? null : document.querySelector(selector);
 const form = select("#lookup-form");
 const statusNode = select("#request-status");
-const configNode = select("#config-status");
 const lookupButton = select("#lookup-button");
+const lookupInput = select("#bungie-name");
 const emptyState = select("#empty-state");
 const profileContent = select("#profile-content");
 const platformFilter = select("#platform-filter");
@@ -20,41 +21,33 @@ const modeStack = select("#mode-stack");
 
 if (form) {
   setupTabs();
-  loadConfig();
   form.addEventListener("submit", handleSearch);
 }
 
 async function handleSearch(event) {
   event.preventDefault();
   const data = new FormData(form);
+  const requestSequence = ++state.requestSequence;
+  state.searchController?.abort();
+  state.searchController = new AbortController();
   setBusy(true, "Resolving linked profiles");
   try {
     const result = await apiPost("/api/search", {
       bungieName: data.get("bungieName"),
       membershipType: -1
-    });
+    }, state.searchController.signal);
+    if (requestSequence !== state.requestSequence) return;
     if (!result.memberships.length) {
       setStatus("No public Destiny profile found for that Bungie name.", true);
       return;
     }
-    await loadLinkedProfiles(result.memberships);
+    await loadLinkedProfiles(result.memberships, state.searchController.signal);
+    if (requestSequence !== state.requestSequence) return;
   } catch (error) {
+    if (error.name === "AbortError" || requestSequence !== state.requestSequence) return;
     setStatus(error.message, true);
   } finally {
-    setBusy(false);
-  }
-}
-
-async function loadConfig() {
-  try {
-    const response = await fetch("/api/config", { headers: { accept: "application/json" } });
-    const config = await response.json();
-    state.configured = Boolean(config.configured);
-    configNode.textContent = state.configured ? "Bungie API online" : "Service unavailable";
-    configNode.classList.toggle("warning", !state.configured);
-  } catch {
-    configNode.textContent = "API status unavailable";
-    configNode.classList.add("warning");
+    if (requestSequence === state.requestSequence) setBusy(false);
   }
 }
 
@@ -72,6 +65,7 @@ function setupTabs() {
         const visible = panel.dataset.panel === button.dataset.tab;
         panel.classList.toggle("active", visible);
         panel.hidden = !visible;
+        if (visible) replayAnimation(panel, "panel-enter");
       }
     });
     button.addEventListener("keydown", (event) => {
@@ -88,7 +82,7 @@ function setupTabs() {
   }
 }
 
-async function loadLinkedProfiles(memberships) {
+async function loadLinkedProfiles(memberships, signal) {
   const loadedProfiles = new Map();
   const attempted = new Set();
   const loadBatch = async (batch) => {
@@ -98,7 +92,7 @@ async function loadLinkedProfiles(memberships) {
       attempted.add(key);
       return true;
     });
-    const results = await Promise.allSettled(unique.map(loadStats));
+    const results = await Promise.allSettled(unique.map((membership) => loadStats(membership, signal)));
     for (const result of results) {
       if (result.status === "fulfilled") {
         loadedProfiles.set(profileKey(result.value), result.value);
@@ -111,6 +105,7 @@ async function loadLinkedProfiles(memberships) {
   const discovered = initialProfiles.flatMap((profile) => profile.linkedProfiles || [])
     .filter((membership) => membership.isPublic !== false);
   await loadBatch(discovered);
+  if (signal?.aborted) throw new DOMException("Search cancelled.", "AbortError");
 
   if (!loadedProfiles.size) {
     throw new Error("The linked profiles were found, but their public Destiny data could not be loaded.");
@@ -125,6 +120,8 @@ async function loadLinkedProfiles(memberships) {
   modeStack.hidden = false;
   const count = state.profiles.size;
   setStatus(`${count} linked profile${count === 1 ? "" : "s"} loaded.`, false);
+  animateDashboard("is-entering");
+  document.querySelector("#account-name").focus({ preventScroll: true });
 }
 
 function renderPlatformFilter() {
@@ -145,11 +142,11 @@ function renderPlatformFilter() {
   }
 }
 
-function loadStats(membership) {
+function loadStats(membership, signal) {
   return apiPost("/api/stats", {
     membershipType: membership.membershipType,
     membershipId: membership.membershipId
-  });
+  }, signal);
 }
 
 function selectScope(scope) {
@@ -169,11 +166,13 @@ function selectScope(scope) {
     ? `${consolidated} data source${consolidated === 1 ? "" : "s"} consolidated`
     : `${profile.account.membershipTypeName} profile`;
   renderProfile(profile);
+  if (!profileContent.hidden) animateDashboard("is-switching");
 }
 
 function renderProfile(profile) {
   const primaryCharacter = profile.characters[0];
   document.querySelector("#account-name").textContent = profile.account.displayName || "Guardian";
+  document.title = `${profile.account.displayName || "Guardian"} | Guardian Field Ledger`;
   document.querySelector("#account-platform").textContent = profile.account.membershipTypeName || "Destiny";
   document.querySelector("#updated-at").textContent = profile.updatedAt ? `Updated ${formatDate(profile.updatedAt)}` : "Live public data";
   document.querySelector("#character-count").textContent = `${profile.characters.length} active character${profile.characters.length === 1 ? "" : "s"}`;
@@ -312,8 +311,8 @@ function renderModeStack(profile) {
   const items = [
     ["Current scope", isOverall ? "Overall" : profile.account.membershipTypeName || "Destiny"],
     ["Profiles", isOverall ? profile.scope.profileCount : 1],
-    ["Bungie API", state.configured ? "Ready" : "Missing key"],
-    ["Data mode", "Read-only"]
+    ["Access", "Public data"],
+    ["Mode", "Read-only"]
   ];
   document.querySelector("#mode-stack").innerHTML = items.map(([label, value]) => `
     <div class="mode-line">
@@ -517,14 +516,15 @@ function renderWarnings(warnings) {
   node.innerHTML = warnings.map((warning) => `<p>${escapeHtml(warning)}</p>`).join("");
 }
 
-async function apiPost(url, body) {
+async function apiPost(url, body, signal) {
   const response = await fetch(url, {
     method: "POST",
     headers: {
       "content-type": "application/json",
       accept: "application/json"
     },
-    body: JSON.stringify(body)
+    body: JSON.stringify(body),
+    signal
   });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) {
@@ -536,6 +536,11 @@ async function apiPost(url, body) {
 function setBusy(busy, message) {
   state.busy = busy;
   lookupButton.disabled = busy;
+  lookupButton.textContent = busy ? "Loading" : "Search";
+  form.setAttribute("aria-busy", String(busy));
+  document.querySelector("#dashboard").setAttribute("aria-busy", String(busy));
+  statusNode.classList.toggle("is-loading", busy);
+  statusNode.classList.toggle("success", !busy && Boolean(state.profile));
   if (message) {
     setStatus(message, false);
   }
@@ -544,6 +549,19 @@ function setBusy(busy, message) {
 function setStatus(message, error) {
   statusNode.textContent = message;
   statusNode.classList.toggle("warning", Boolean(error));
+  lookupInput.setAttribute("aria-invalid", String(Boolean(error)));
+}
+
+function animateDashboard(className) {
+  replayAnimation(profileContent, className);
+}
+
+function replayAnimation(element, className) {
+  element.classList.remove(className);
+  requestAnimationFrame(() => {
+    element.classList.add(className);
+    window.setTimeout(() => element.classList.remove(className), 700);
+  });
 }
 
 function classTone(className) {

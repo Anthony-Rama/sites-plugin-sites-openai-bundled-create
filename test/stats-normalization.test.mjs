@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  default as worker,
   enforceRateLimit,
   normalizeHistoricalStats,
   parseBungieName,
@@ -12,6 +13,12 @@ import {
   platformOptions,
   profileKey
 } from "../public/assets/app.js";
+
+test("responses include correlation and timing headers", async () => {
+  const response = await worker.fetch(new Request("https://example.test/"), {}, {});
+  assert.match(response.headers.get("x-request-id"), /^[0-9a-f-]{36}$/);
+  assert.match(response.headers.get("server-timing"), /^app;dur=\d+$/);
+});
 
 function stat(value) {
   return { basic: { value } };

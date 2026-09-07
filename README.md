@@ -8,12 +8,15 @@ The project is designed as a portfolio-quality example of the same engineering p
 
 - Search once by Bungie name and automatically discover public linked platforms.
 - Start with a cross-platform overall view, then recalculate every dashboard surface instantly for a selected platform.
+- Cancel superseded searches and ignore stale responses during rapid input changes.
 - View character power, play time, equipped gear, exotics, clan, collections, records, and activity history.
 - Resolve item and activity hashes through the Destiny manifest.
 - Deduplicate cross-save character sets before aggregating mode-specific historical statistics.
 - Persist deduplicated progress snapshots in SQLite locally and Cloudflare D1 when hosted.
 - Visualize power, triumph, raid-clear, and PvE-kill trends.
 - Record sanitized operational audit events without storing API keys or full upstream payloads.
+- Attach request IDs and server timing to every response for production diagnostics.
+- Respect reduced-motion preferences while using state-driven transitions for loading, filtering, and result entry.
 - Continue serving live profile data if persistence or audit storage is unavailable.
 
 ## Architecture
@@ -67,7 +70,6 @@ The tests cover input validation, Bungie stat aggregation, derived values, audit
 
 | Endpoint | Method | Purpose |
 | --- | --- | --- |
-| `/api/config` | GET | Reports whether runtime configuration is present; never returns secrets. |
 | `/api/search` | POST | Resolves a Bungie name to public Destiny memberships. |
 | `/api/stats` | POST | Aggregates, normalizes, snapshots, and returns a Guardian profile. |
 | `/api/history` | GET | Returns a bounded profile snapshot timeline. |
