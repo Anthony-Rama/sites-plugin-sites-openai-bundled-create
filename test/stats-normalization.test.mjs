@@ -233,9 +233,15 @@ test("overall view sums distinct profiles and derives combined PvP K/D", () => {
   assert.equal(overall.scope.profileCount, 2);
   assert.equal(overall.characters.length, 2);
   assert.equal(overall.totals.timePlayedMinutes, 180);
+  assert.equal(overall.totals.timePlayedLabel, "3 hours");
   assert.equal(overall.activity.raidClears, 10);
   assert.equal(overall.activity.pvpKd, 1.75);
   assert.deepEqual(overall.activity.weapons[0], { label: "Bow", value: 80, tone: undefined });
+});
+
+test("large playtime totals use full hours instead of compact notation", () => {
+  const guardian = profile({ type: 1, id: "100", platform: "Xbox", characterId: "a", minutes: 84_685, raids: 4, pvpKills: 20, pvpDeaths: 10 });
+  assert.equal(aggregateProfiles([guardian]).totals.timePlayedLabel, "1,411 hours");
 });
 
 test("cross-save profiles with the same character set are not double counted", () => {

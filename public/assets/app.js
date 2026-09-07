@@ -611,7 +611,7 @@ async function loadJourneyForActiveScope() {
     renderJourney(state.profile, journey);
   } catch (error) {
     if (error.name === "AbortError" || sequence !== state.journeySequence) return;
-    renderJourney(state.profile, { error: error.message || "Journey history is temporarily unavailable." });
+    renderJourney(state.profile, { error: error.message || "Timeline history is temporarily unavailable." });
   }
 }
 
@@ -647,7 +647,7 @@ function buildJourneyEvents(profile, journey) {
     events.push({
       date: startDate,
       title: journey.start.name || "Earliest recorded deployment",
-      kind: journey.start.truncated ? "Earliest retained record" : "Journey begins",
+      kind: journey.start.truncated ? "Earliest retained record" : "Timeline begins",
       detail: `${journey.start.className || "Guardian"} / ${journey.start.mode || "Activity"}${journey.start.truncated ? " / Earlier history may exist" : ""}`,
       relation: "active",
       verified: true
@@ -684,7 +684,7 @@ function renderJourney(profile, journey) {
       ? journey.error
       : startDate
         ? "Bungie-verified activity anchors with the complete Destiny 2 release chronology"
-        : "Open this view to resolve the earliest retained activity";
+        : "Open this timeline to resolve the earliest retained activity";
   document.querySelector("#journey-note").textContent = journey?.note
     || "Bungie does not expose exact completion dates for most Triumphs or deleted-character history.";
 
@@ -713,7 +713,7 @@ function renderJourney(profile, journey) {
   `).join("") || `
     <article class="achievement-card">
       <span>Live record</span>
-      <strong>Journey in progress</strong>
+      <strong>Record in progress</strong>
       <small>Major milestones appear as public totals cross career thresholds.</small>
     </article>
   `;
@@ -822,9 +822,6 @@ function formatNumber(value) {
 
 function formatMinutes(minutes) {
   const hours = Math.floor(Number(minutes || 0) / 60);
-  if (hours >= 1000) {
-    return `${Math.round(hours / 100) / 10}k hours`;
-  }
   return `${hours.toLocaleString("en-US")} hours`;
 }
 

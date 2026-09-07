@@ -1085,9 +1085,6 @@ function formatDisplayName(entry) {
 function formatMinutes(minutes) {
   const safe = Math.max(0, Number(minutes) || 0);
   const hours = Math.floor(safe / 60);
-  if (hours >= 1000) {
-    return `${Math.round(hours / 100) / 10}k hours`;
-  }
   return `${hours.toLocaleString("en-US")} hours`;
 }
 
@@ -1237,7 +1234,7 @@ function renderIndex(origin) {
         <button type="button" data-tab="gear" data-index="03" role="tab" aria-selected="false" aria-controls="panel-gear" tabindex="-1">Gear</button>
         <button type="button" data-tab="activity" data-index="04" role="tab" aria-selected="false" aria-controls="panel-activity" tabindex="-1">Activity</button>
         <button type="button" data-tab="collections" data-index="05" role="tab" aria-selected="false" aria-controls="panel-collections" tabindex="-1">Collections</button>
-        <button type="button" data-tab="journey" data-index="06" role="tab" aria-selected="false" aria-controls="panel-journey" tabindex="-1">Journey</button>
+        <button type="button" data-tab="journey" data-index="06" role="tab" aria-selected="false" aria-controls="panel-journey" tabindex="-1">Timeline</button>
       </nav>
 
       <div class="mode-stack" id="mode-stack" hidden></div>
@@ -1392,7 +1389,7 @@ function renderIndex(origin) {
       </section>
 
       <section class="tab-panel" data-panel="journey" id="panel-journey" role="tabpanel" hidden>
-        <div class="journey-summary" aria-label="Guardian journey summary">
+        <div class="journey-summary" aria-label="Guardian timeline summary">
           <article>
             <span>First signal</span>
             <strong id="journey-start">Scanning archive</strong>
@@ -1410,8 +1407,8 @@ function renderIndex(origin) {
           <section class="panel-block">
             <div class="section-head">
               <div>
-                <h3>Guardian journey</h3>
-                <p id="journey-status" role="status" aria-live="polite">Open this view to resolve the earliest retained activity</p>
+                <h3>Guardian timeline</h3>
+                <p id="journey-status" role="status" aria-live="polite">Open this timeline to resolve the earliest retained activity</p>
               </div>
               <div class="journey-legend" aria-label="Timeline legend">
                 <span class="is-verified">Guardian record</span>
