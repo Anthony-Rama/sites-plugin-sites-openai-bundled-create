@@ -6,7 +6,15 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "dev": "node scripts/dev.mjs",
+    "test": "node --test",
+    "db:generate": "drizzle-kit generate",
     "asset:orbit": "node scripts/make-orbit-png.mjs"
+  },
+  "dependencies": {
+    "drizzle-orm": "^0.45.2"
+  },
+  "devDependencies": {
+    "@esbuild/darwin-arm64": "^0.25.12",
+    "drizzle-kit": "^0.31.10"
   }
 }
-

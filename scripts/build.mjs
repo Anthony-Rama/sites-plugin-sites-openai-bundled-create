@@ -16,11 +16,15 @@ if (!existsSync(path.join(publicDir, "assets", "orbit-field.png"))) {
 }
 
 await cp(publicDir, path.join(dist, "client"), { recursive: true });
+await cp(path.join(root, "src"), path.join(dist, "server"), { recursive: true });
 await cp(path.join(root, "src", "worker.mjs"), path.join(dist, "server", "index.js"));
 
 await mkdir(path.join(dist, ".openai"), { recursive: true });
 const hosting = await readFile(path.join(root, ".openai", "hosting.json"), "utf8");
 await writeFile(path.join(dist, ".openai", "hosting.json"), hosting);
 
-console.log("Built dist/server/index.js and dist/client assets.");
+if (existsSync(path.join(root, "drizzle"))) {
+  await cp(path.join(root, "drizzle"), path.join(dist, ".openai", "drizzle"), { recursive: true });
+}
 
+console.log("Built dist/server/index.js and dist/client assets.");

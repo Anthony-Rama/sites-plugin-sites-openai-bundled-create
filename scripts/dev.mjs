@@ -3,12 +3,16 @@ import { readFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { mkdir } from "node:fs/promises";
+import { createLocalD1 } from "./local-d1.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const publicDir = path.join(root, "public");
 const host = process.env.HOST || "127.0.0.1";
 const port = Number.parseInt(process.env.PORT || "4173", 10);
 const env = await loadEnv(path.join(root, ".env"));
+await mkdir(path.join(root, "work"), { recursive: true });
+env.DB = createLocalD1(path.join(root, "work", "guardian-ledger.sqlite"));
 
 const contentTypes = new Map([
   [".css", "text/css; charset=utf-8"],

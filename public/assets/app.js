@@ -138,6 +138,15 @@ const demoProfile = {
     { name: "The Glassway", mode: "Nightfall", period: "2026-06-03T01:11:00Z", kills: 214, deaths: 4, completed: true, durationSeconds: 1324 },
     { name: "Control", mode: "Crucible", period: "2026-06-02T23:31:00Z", kills: 29, deaths: 18, completed: true, durationSeconds: 604 }
   ],
+  history: [
+    { capturedAt: "2026-01-05T18:20:00Z", power: 1990, triumphScore: 171220, collectionPercent: 76, raidClears: 350, dungeonClears: 132, pveKills: 2140118, pvpKd: 1.31, commendationScore: 3010 },
+    { capturedAt: "2026-02-09T18:20:00Z", power: 1998, triumphScore: 175480, collectionPercent: 78, raidClears: 368, dungeonClears: 140, pveKills: 2218200, pvpKd: 1.32, commendationScore: 3188 },
+    { capturedAt: "2026-03-16T18:20:00Z", power: 2004, triumphScore: 178110, collectionPercent: 79, raidClears: 379, dungeonClears: 147, pveKills: 2281520, pvpKd: 1.34, commendationScore: 3350 },
+    { capturedAt: "2026-04-20T18:20:00Z", power: 2010, triumphScore: 180840, collectionPercent: 80, raidClears: 392, dungeonClears: 154, pveKills: 2350440, pvpKd: 1.35, commendationScore: 3514 },
+    { capturedAt: "2026-05-18T18:20:00Z", power: 2016, triumphScore: 182910, collectionPercent: 81, raidClears: 405, dungeonClears: 161, pveKills: 2419778, pvpKd: 1.37, commendationScore: 3670 },
+    { capturedAt: "2026-06-04T18:20:00Z", power: 2021, triumphScore: 184760, collectionPercent: 82, raidClears: 417, dungeonClears: 168, pveKills: 2480118, pvpKd: 1.38, commendationScore: 3818 }
+  ],
+  storage: { enabled: true, persisted: true, reason: "created" },
   warnings: [],
   updatedAt: null
 };
@@ -205,12 +214,25 @@ function setupTabs() {
     button.addEventListener("click", () => {
       for (const item of buttons) {
         item.classList.toggle("active", item === button);
+        item.setAttribute("aria-selected", String(item === button));
+        item.tabIndex = item === button ? 0 : -1;
       }
       for (const panel of panels) {
         const visible = panel.dataset.panel === button.dataset.tab;
         panel.classList.toggle("active", visible);
         panel.hidden = !visible;
       }
+    });
+    button.addEventListener("keydown", (event) => {
+      if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") {
+        return;
+      }
+      event.preventDefault();
+      const direction = event.key === "ArrowRight" ? 1 : -1;
+      const index = buttons.indexOf(button);
+      const next = buttons[(index + direction + buttons.length) % buttons.length];
+      next.focus();
+      next.click();
     });
   }
 }
@@ -259,6 +281,7 @@ function renderProfile(profile) {
   renderHero(profile, primaryCharacter);
   renderModeStack(profile);
   renderMetrics(profile);
+  renderProgress(profile);
   renderCharacters(profile.characters);
   renderIdentity(profile);
   renderGear(profile.characters);
@@ -269,13 +292,102 @@ function renderProfile(profile) {
   renderWarnings(profile.warnings || []);
 }
 
+function renderProgress(profile) {
+  const history = Array.isArray(profile.history) ? profile.history : [];
+  const controls = document.querySelector("#trend-controls");
+  const metrics = [
+    { key: "power", label: "Power", format: formatNumber },
+    { key: "triumphScore", label: "Triumphs", format: formatNumber },
+    { key: "raidClears", label: "Raids", format: formatNumber },
+    { key: "pveKills", label: "PvE kills", format: formatCompact }
+  ];
+  controls.innerHTML = metrics.map((metric, index) => `
+    <button type="button" class="${index === 0 ? "active" : ""}" data-trend-metric="${metric.key}">${metric.label}</button>
+  `).join("");
+
+  const draw = (metric) => {
+    for (const button of controls.querySelectorAll("button")) {
+      button.classList.toggle("active", button.dataset.trendMetric === metric.key);
+    }
+    drawTrendChart(history, metric);
+  };
+  for (const button of controls.querySelectorAll("button")) {
+    button.addEventListener("click", () => {
+      const metric = metrics.find((item) => item.key === button.dataset.trendMetric);
+      if (metric) draw(metric);
+    });
+  }
+  draw(metrics[0]);
+
+  document.querySelector("#history-summary").textContent = history.length > 1
+    ? `${history.length} snapshots across ${formatDateRange(history)}`
+    : history.length === 1
+      ? "First snapshot recorded; trends appear after stats change"
+      : "No durable snapshots are available yet";
+  document.querySelector("#storage-status").textContent = profile.storage?.enabled
+    ? profile.storage.persisted ? "Snapshot recorded" : "History current"
+    : "Database binding unavailable";
+  document.querySelector("#snapshot-list").innerHTML = history.slice().reverse().slice(0, 8).map((snapshot) => `
+    <article class="snapshot-row">
+      <time>${escapeHtml(formatDate(snapshot.capturedAt))}</time>
+      <span>Power <strong>${formatNumber(snapshot.power)}</strong></span>
+      <span>Triumphs <strong>${formatNumber(snapshot.triumphScore)}</strong></span>
+      <span>Raids <strong>${formatNumber(snapshot.raidClears)}</strong></span>
+      <span>Collection <strong>${formatNumber(snapshot.collectionPercent)}%</strong></span>
+    </article>
+  `).join("") || "<p>No profile snapshots yet. Load a live Guardian to create the first one.</p>";
+}
+
+function drawTrendChart(history, metric) {
+  const host = document.querySelector("#trend-chart");
+  if (!history.length) {
+    host.innerHTML = "<p>Load a live Guardian to begin a progress timeline.</p>";
+    return;
+  }
+  const width = 900;
+  const height = 280;
+  const padding = { top: 34, right: 28, bottom: 42, left: 62 };
+  const values = history.map((item) => Number(item[metric.key]) || 0);
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const spread = Math.max(1, max - min);
+  const points = values.map((value, index) => {
+    const x = padding.left + (history.length === 1 ? 0 : index / (history.length - 1)) * (width - padding.left - padding.right);
+    const y = padding.top + (1 - (value - min) / spread) * (height - padding.top - padding.bottom);
+    return { x, y, value, capturedAt: history[index].capturedAt };
+  });
+  const path = points.map((point, index) => `${index ? "L" : "M"}${point.x.toFixed(1)},${point.y.toFixed(1)}`).join(" ");
+  const area = `${path} L${points.at(-1).x.toFixed(1)},${height - padding.bottom} L${points[0].x.toFixed(1)},${height - padding.bottom} Z`;
+  const gridLines = [0, 0.25, 0.5, 0.75, 1].map((ratio) => {
+    const y = padding.top + ratio * (height - padding.top - padding.bottom);
+    const label = metric.format(max - ratio * spread);
+    return `<line x1="${padding.left}" y1="${y}" x2="${width - padding.right}" y2="${y}"/><text x="${padding.left - 10}" y="${y + 4}" text-anchor="end">${escapeHtml(label)}</text>`;
+  }).join("");
+  const pointsMarkup = points.map((point) => `
+    <circle cx="${point.x}" cy="${point.y}" r="5"><title>${escapeHtml(metric.label)}: ${escapeHtml(metric.format(point.value))} on ${escapeHtml(formatDate(point.capturedAt))}</title></circle>
+  `).join("");
+  host.innerHTML = `
+    <svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${escapeHtml(metric.label)} progress across ${history.length} snapshots">
+      <g class="chart-grid">${gridLines}</g>
+      <path class="chart-area" d="${area}"></path>
+      <path class="chart-line" d="${path}"></path>
+      <g class="chart-points">${pointsMarkup}</g>
+      <text class="chart-start" x="${padding.left}" y="${height - 12}">${escapeHtml(formatShortDate(history[0].capturedAt))}</text>
+      <text class="chart-end" x="${width - padding.right}" y="${height - 12}" text-anchor="end">${escapeHtml(formatShortDate(history.at(-1).capturedAt))}</text>
+    </svg>
+  `;
+}
+
 function renderHero(profile, character) {
   const hero = document.querySelector("#hero-panel");
-  hero.style.removeProperty("--emblem");
+  const emblem = document.querySelector("#hero-emblem");
   if (isBungieImage(character?.emblemBackgroundPath)) {
-    hero.style.setProperty("--emblem", `url("${character.emblemBackgroundPath}")`);
+    emblem.src = character.emblemBackgroundPath;
+    emblem.hidden = false;
     hero.classList.add("has-emblem");
   } else {
+    emblem.removeAttribute("src");
+    emblem.hidden = true;
     hero.classList.remove("has-emblem");
   }
 
@@ -329,12 +441,12 @@ function renderCharacters(characters) {
   for (const character of characters) {
     const article = document.createElement("article");
     article.className = `character-card ${classTone(character.className)}`;
-    if (isBungieImage(character.emblemBackgroundPath)) {
-      article.style.setProperty("--emblem", `url("${character.emblemBackgroundPath}")`);
-      article.classList.add("has-emblem");
-    }
+    const emblem = isBungieImage(character.emblemBackgroundPath)
+      ? `<img class="character-emblem" src="${character.emblemBackgroundPath}" alt="">`
+      : "";
     const equippedExotics = (character.equipment || []).filter((item) => item.isExotic).slice(0, 2);
     article.innerHTML = `
+      ${emblem}
       <div class="character-top">
         <span>${escapeHtml(character.raceName)} ${escapeHtml(character.genderName)}</span>
         <h4>${escapeHtml(character.className)}</h4>
@@ -421,7 +533,7 @@ function renderActivity(activity) {
     return `
       <div class="bar-row ${escapeHtml(entry.tone || "")}">
         <span>${escapeHtml(entry.label)}</span>
-        <div class="bar-track"><i style="width:${width}%"></i></div>
+        <progress class="bar-track" max="100" value="${width}" aria-label="${escapeHtml(entry.label)} relative activity volume"></progress>
         <strong>${formatNumber(entry.value)}</strong>
       </div>
     `;
@@ -434,7 +546,7 @@ function renderActivity(activity) {
       <div class="weapon-row">
         <span>${escapeHtml(weapon.label)}</span>
         <strong>${formatNumber(weapon.value)}</strong>
-        <i style="width:${width}%"></i>
+        <progress max="100" value="${width}" aria-label="${escapeHtml(weapon.label)} relative kill count"></progress>
       </div>
     `;
   }).join("") || "<p>No weapon stat breakdown available.</p>";
@@ -464,7 +576,12 @@ function renderExotics(exotics) {
   count.textContent = exotics?.label || "Unavailable";
   status.textContent = exotics?.status === "ready" ? `${exotics.percent || 0}% unlocked` : "Not available";
   detail.textContent = exotics?.detail || "Manifest lookup unavailable";
-  document.querySelector(".exotic-meter").style.setProperty("--meter", `${Math.max(0, Math.min(100, exotics?.percent || 0))}%`);
+  const percentComplete = Math.max(0, Math.min(100, exotics?.percent || 0));
+  const circumference = 2 * Math.PI * 51;
+  document.querySelector("#exotic-ring-value").setAttribute(
+    "stroke-dasharray",
+    `${(circumference * percentComplete / 100).toFixed(2)} ${circumference.toFixed(2)}`
+  );
 }
 
 function renderCollections(profile) {
@@ -478,11 +595,11 @@ function renderCollections(profile) {
     ["Redeemed records", profile.records.redeemed, profile.records.visible, percent(profile.records.redeemed, profile.records.visible)]
   ];
   document.querySelector("#collection-grid").innerHTML = items.map(([label, value, total, pct]) => `
-    <article class="collection-card" style="--meter:${pct == null ? 100 : Math.max(0, Math.min(100, pct))}%">
+    <article class="collection-card">
       <span>${escapeHtml(label)}</span>
       <strong>${escapeHtml(formatNumber(value))}${typeof total === "number" ? `/${escapeHtml(formatNumber(total))}` : ""}</strong>
       <small>${pct == null ? escapeHtml(String(total)) : `${pct}%`}</small>
-      <i></i>
+      <progress max="100" value="${pct == null ? 100 : Math.max(0, Math.min(100, pct))}" aria-label="${escapeHtml(label)} completion"></progress>
     </article>
   `).join("");
 }
@@ -559,6 +676,18 @@ function formatDate(value) {
     hour: "numeric",
     minute: "2-digit"
   }).format(new Date(value));
+}
+
+function formatShortDate(value) {
+  return new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" }).format(new Date(value));
+}
+
+function formatDateRange(history) {
+  return `${formatShortDate(history[0].capturedAt)}–${formatShortDate(history.at(-1).capturedAt)}`;
+}
+
+function formatCompact(value) {
+  return new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(Number(value || 0));
 }
 
 function percent(value, total) {

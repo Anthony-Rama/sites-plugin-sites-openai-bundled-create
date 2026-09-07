@@ -1,3 +1,9 @@
+import {
+  getProfileHistory,
+  recordAuditEvent,
+  saveProfileSnapshot
+} from "./data/snapshot-repository.mjs";
+
 const API_ROOT = "https://www.bungie.net/Platform";
 const BUNGIE_ORIGIN = "https://www.bungie.net";
 const PROFILE_COMPONENTS = "100,103,104,200,202,204,205,300,304,800,900,1100,1300,1400";
@@ -76,6 +82,9 @@ export default {
       if (request.method === "POST" && url.pathname === "/api/stats") {
         return await handleStats(request, env);
       }
+      if (request.method === "GET" && url.pathname === "/api/history") {
+        return await handleHistory(request, env);
+      }
       return notFound();
     } catch (error) {
       return jsonResponse({
@@ -112,13 +121,17 @@ async function handleSearch(request, env) {
 }
 
 async function handleStats(request, env) {
+  const startedAt = Date.now();
+  const requestId = crypto.randomUUID();
   ensureConfigured(env);
   const body = await readJson(request);
   const membershipType = parseMembershipType(body.membershipType, false);
   const membershipId = parseMembershipId(body.membershipId);
   const cacheKey = `stats:v2:${membershipType}:${membershipId}`;
+  const subjectKey = `${membershipType}:${membershipId}`;
 
-  const summary = await cached(cacheKey, async () => {
+  try {
+    const summary = await cached(cacheKey, async () => {
     const [profileResult, historyResult, linkedResult, clanResult] = await Promise.allSettled([
       bungieFetch(env, `/Destiny2/${membershipType}/Profile/${membershipId}/?components=${PROFILE_COMPONENTS}`),
       loadHistoricalStats(env, membershipType, membershipId),
@@ -183,9 +196,79 @@ async function handleStats(request, env) {
     }
 
     return normalized;
-  });
+    });
 
-  return jsonResponse(summary);
+    const persistence = await persistSummary(env.DB, summary);
+    summary.history = persistence.history;
+    summary.storage = {
+      enabled: Boolean(env.DB),
+      persisted: persistence.persisted,
+      reason: persistence.reason
+    };
+
+    await safeAudit(env.DB, {
+      requestId,
+      eventType: "guardian_profile_read",
+      subjectKey,
+      outcome: "success",
+      durationMs: Date.now() - startedAt,
+      metadata: {
+        persisted: persistence.persisted,
+        status: 200,
+        resultCount: summary.characters.length
+      }
+    });
+
+    return jsonResponse(summary, 200, { "x-request-id": requestId });
+  } catch (error) {
+    await safeAudit(env.DB, {
+      requestId,
+      eventType: "guardian_profile_read",
+      subjectKey,
+      outcome: "failure",
+      durationMs: Date.now() - startedAt,
+      metadata: {
+        status: error.status || 500,
+        errorCode: error.code || "internal_error"
+      }
+    });
+    throw error;
+  }
+}
+
+async function handleHistory(request, env) {
+  const url = new URL(request.url);
+  const membershipType = parseMembershipType(url.searchParams.get("membershipType"), false);
+  const membershipId = parseMembershipId(url.searchParams.get("membershipId"));
+  const history = await getProfileHistory(env.DB, membershipType, membershipId, 20);
+  return jsonResponse({ history, storageEnabled: Boolean(env.DB) });
+}
+
+async function persistSummary(db, summary) {
+  if (!db) {
+    return { persisted: false, reason: "database_unavailable", history: [] };
+  }
+  try {
+    const result = await saveProfileSnapshot(db, summary);
+    const history = await getProfileHistory(
+      db,
+      summary.account.membershipType,
+      summary.account.membershipId,
+      20
+    );
+    return { ...result, history };
+  } catch {
+    summary.warnings.push("Progress history is temporarily unavailable.");
+    return { persisted: false, reason: "database_error", history: [] };
+  }
+}
+
+async function safeAudit(db, event) {
+  try {
+    await recordAuditEvent(db, event);
+  } catch {
+    // Observability must never turn a successful profile read into a failure.
+  }
 }
 
 function normalizeProfile(profile, history, account) {
@@ -934,13 +1017,14 @@ function htmlResponse(body) {
   });
 }
 
-function jsonResponse(body, status = 200) {
+function jsonResponse(body, status = 200, extraHeaders = {}) {
   return new Response(JSON.stringify(body), {
     status,
     headers: {
       ...securityHeaders(),
       "content-type": "application/json; charset=utf-8",
-      "cache-control": "no-store"
+      "cache-control": "no-store",
+      ...extraHeaders
     }
   });
 }
@@ -951,7 +1035,7 @@ function notFound() {
 
 function securityHeaders() {
   return {
-    "content-security-policy": "default-src 'self'; connect-src 'self'; img-src 'self' https://www.bungie.net data:; script-src 'self'; style-src 'self' 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
+    "content-security-policy": "default-src 'self'; connect-src 'self'; img-src 'self' https://www.bungie.net data:; script-src 'self'; style-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
     "referrer-policy": "no-referrer",
     "x-content-type-options": "nosniff",
     "permissions-policy": "camera=(), microphone=(), geolocation=(), payment=()"
@@ -969,6 +1053,7 @@ function renderIndex() {
   <link rel="stylesheet" href="/assets/app.css">
 </head>
 <body>
+  <a class="skip-link" href="#dashboard">Skip to Guardian dashboard</a>
   <main class="command-shell">
     <aside class="query-rail" aria-label="Guardian lookup">
       <div class="brand-row">
@@ -1003,18 +1088,20 @@ function renderIndex() {
 
       <div class="membership-list" id="membership-list" aria-live="polite"></div>
 
-      <nav class="tab-list" aria-label="Dashboard views">
-        <button type="button" class="active" data-tab="overview">Overview</button>
-        <button type="button" data-tab="gear">Gear</button>
-        <button type="button" data-tab="activity">Activity</button>
-        <button type="button" data-tab="collections">Collections</button>
+      <nav class="tab-list" role="tablist" aria-label="Dashboard views">
+        <button type="button" class="active" data-tab="overview" role="tab" aria-selected="true" aria-controls="panel-overview">Overview</button>
+        <button type="button" data-tab="progress" role="tab" aria-selected="false" aria-controls="panel-progress" tabindex="-1">Progress</button>
+        <button type="button" data-tab="gear" role="tab" aria-selected="false" aria-controls="panel-gear" tabindex="-1">Gear</button>
+        <button type="button" data-tab="activity" role="tab" aria-selected="false" aria-controls="panel-activity" tabindex="-1">Activity</button>
+        <button type="button" data-tab="collections" role="tab" aria-selected="false" aria-controls="panel-collections" tabindex="-1">Collections</button>
       </nav>
 
       <div class="mode-stack" id="mode-stack"></div>
     </aside>
 
-    <section class="dashboard" aria-label="Guardian dashboard">
+    <section class="dashboard" id="dashboard" aria-label="Guardian dashboard">
       <header class="hero-panel" id="hero-panel">
+        <img class="hero-emblem" id="hero-emblem" alt="" hidden>
         <div class="orbit-map" aria-hidden="true">
           <span class="traveler"></span>
           <span class="ring ring-a"></span>
@@ -1029,7 +1116,7 @@ function renderIndex() {
         <time id="updated-at">Sample data</time>
       </header>
 
-      <section class="tab-panel active" data-panel="overview">
+      <section class="tab-panel active" data-panel="overview" id="panel-overview" role="tabpanel">
         <div class="metrics-grid" id="metrics-grid"></div>
         <div class="overview-grid">
           <section class="panel-block">
@@ -1049,7 +1136,27 @@ function renderIndex() {
         </div>
       </section>
 
-      <section class="tab-panel" data-panel="gear" hidden>
+      <section class="tab-panel" data-panel="progress" id="panel-progress" role="tabpanel" hidden>
+        <section class="panel-block progress-panel">
+          <div class="section-head">
+            <div>
+              <h3>Guardian progress</h3>
+              <p id="history-summary">Snapshots are recorded when public stats change</p>
+            </div>
+            <div class="trend-controls" id="trend-controls" aria-label="Progress metric"></div>
+          </div>
+          <div class="trend-chart" id="trend-chart"></div>
+        </section>
+        <section class="panel-block">
+          <div class="section-head">
+            <h3>Snapshot history</h3>
+            <p id="storage-status">Local SQLite / hosted D1</p>
+          </div>
+          <div class="snapshot-list" id="snapshot-list"></div>
+        </section>
+      </section>
+
+      <section class="tab-panel" data-panel="gear" id="panel-gear" role="tabpanel" hidden>
         <div class="section-head">
           <h3>Equipped loadouts</h3>
           <p id="gear-count">Public equipment</p>
@@ -1057,7 +1164,7 @@ function renderIndex() {
         <div class="gear-grid" id="gear-grid"></div>
       </section>
 
-      <section class="tab-panel" data-panel="activity" hidden>
+      <section class="tab-panel" data-panel="activity" id="panel-activity" role="tabpanel" hidden>
         <div class="activity-layout">
           <section class="panel-block">
             <div class="section-head">
@@ -1083,7 +1190,7 @@ function renderIndex() {
         </section>
       </section>
 
-      <section class="tab-panel" data-panel="collections" hidden>
+      <section class="tab-panel" data-panel="collections" id="panel-collections" role="tabpanel" hidden>
         <div class="collection-layout">
           <section class="panel-block exotic-section">
             <div class="section-head">
@@ -1091,6 +1198,10 @@ function renderIndex() {
               <p id="exotic-detail">Collection sample</p>
             </div>
             <div class="exotic-meter">
+              <svg class="exotic-ring" viewBox="0 0 120 120" aria-hidden="true">
+                <circle class="exotic-ring-track" cx="60" cy="60" r="51"></circle>
+                <circle class="exotic-ring-value" id="exotic-ring-value" cx="60" cy="60" r="51"></circle>
+              </svg>
               <strong id="exotic-count">124/151</strong>
               <span id="exotic-status">Unlocked</span>
             </div>
@@ -1112,3 +1223,9 @@ function renderIndex() {
 </body>
 </html>`;
 }
+
+export {
+  normalizeHistoricalStats,
+  parseBungieName,
+  summarizeActivity
+};
