@@ -4,10 +4,12 @@
 
 Guardian Field Ledger translates a set of loosely related Bungie endpoints into one stable dashboard contract. The system has four boundaries:
 
-1. The browser renders views and sends only same-origin requests.
+1. The browser renders views, discovers linked public profiles, and derives an overall view from normalized responses.
 2. The Worker validates input, orchestrates upstream calls, and handles partial failure.
 3. The Bungie client sends the API key only from the server and resolves manifest hashes.
 4. The snapshot repository stores a deliberately small time-series record in SQLite or D1.
+
+The client loads linked profiles concurrently, keeps each normalized response keyed by Bungie's membership pair, and recalculates the active view locally when the user changes platform scope. Cross-save responses with the same character IDs are deduplicated before totals are combined. Platform-specific snapshot histories remain separate so the UI never presents a synthetic trend as stored fact.
 
 ```mermaid
 sequenceDiagram
@@ -66,4 +68,3 @@ Both implementations use the same prepared-statement interface. This keeps local
 ## Educational-technology analogy
 
 The domain is Destiny, but the architecture maps directly to a student dashboard. Bungie profile, activity, clan, and manifest endpoints stand in for SIS, attendance, feedback, and directory systems. The normalization layer creates a stable internal model; the snapshot store enables longitudinal trends; the audit trail supports operational review. In a school context, the same design would add SSO, role-based authorization, field-level privacy rules, and retention policies before handling student records.
-

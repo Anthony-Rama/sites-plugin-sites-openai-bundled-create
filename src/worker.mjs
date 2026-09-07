@@ -391,6 +391,8 @@ function summarizeActivity(history) {
     pveKills,
     precisionKills,
     pvpMatches,
+    pvpKills,
+    pvpDeaths,
     pvpKd: Number.isFinite(pvpKd) ? Number(pvpKd.toFixed(2)) : 0,
     trialsMatches,
     ironBannerMatches,
@@ -1077,27 +1079,16 @@ function renderIndex(origin) {
         <label for="bungie-name">Bungie name</label>
         <div class="search-row">
           <input id="bungie-name" name="bungieName" type="text" inputmode="text" autocomplete="off" spellcheck="false" placeholder="Guardian#1234" maxlength="64" required>
-          <button type="submit" id="lookup-button" aria-label="Scan guardian">Scan</button>
+          <button type="submit" id="lookup-button">Search</button>
         </div>
-
-        <label for="membership-type">Platform</label>
-        <select id="membership-type" name="membershipType">
-          <option value="-1">All linked platforms</option>
-          <option value="3">Steam</option>
-          <option value="6">Epic</option>
-          <option value="2">PlayStation</option>
-          <option value="1">Xbox</option>
-        </select>
       </form>
 
       <div class="status-stack">
         <div class="status-pill" id="config-status">Checking API status</div>
-        <div class="status-pill muted" id="request-status">Demo profile loaded</div>
+        <div class="status-pill muted" id="request-status">Enter a Bungie name to begin</div>
       </div>
 
-      <div class="membership-list" id="membership-list" aria-live="polite"></div>
-
-      <nav class="tab-list" role="tablist" aria-label="Dashboard views">
+      <nav class="tab-list" id="view-tabs" role="tablist" aria-label="Dashboard views" hidden>
         <button type="button" class="active" data-tab="overview" role="tab" aria-selected="true" aria-controls="panel-overview">Overview</button>
         <button type="button" data-tab="progress" role="tab" aria-selected="false" aria-controls="panel-progress" tabindex="-1">Progress</button>
         <button type="button" data-tab="gear" role="tab" aria-selected="false" aria-controls="panel-gear" tabindex="-1">Gear</button>
@@ -1105,10 +1096,27 @@ function renderIndex(origin) {
         <button type="button" data-tab="collections" role="tab" aria-selected="false" aria-controls="panel-collections" tabindex="-1">Collections</button>
       </nav>
 
-      <div class="mode-stack" id="mode-stack"></div>
+      <div class="mode-stack" id="mode-stack" hidden></div>
     </aside>
 
     <section class="dashboard" id="dashboard" aria-label="Guardian dashboard">
+      <section class="empty-state" id="empty-state">
+        <div class="empty-copy">
+          <p class="eyebrow">Public Guardian intelligence</p>
+          <h2>Awaiting Guardian</h2>
+          <p>Enter a Bungie name to compile your legend across every linked platform.</p>
+        </div>
+      </section>
+
+      <div class="profile-content" id="profile-content" hidden>
+      <header class="dashboard-toolbar">
+        <div>
+          <span>Data scope</span>
+          <strong id="scope-summary">Linked profiles</strong>
+        </div>
+        <div class="platform-filter" id="platform-filter" role="group" aria-label="Filter stats by linked platform"></div>
+      </header>
+
       <header class="hero-panel" id="hero-panel">
         <img class="hero-emblem" id="hero-emblem" alt="" hidden>
         <div class="orbit-map" aria-hidden="true">
@@ -1118,11 +1126,11 @@ function renderIndex(origin) {
           <span class="ring ring-c"></span>
         </div>
         <div class="hero-copy">
-          <p class="eyebrow" id="account-platform">Demo profile</p>
-          <h2 id="account-name">Astra-7#0421</h2>
+          <p class="eyebrow" id="account-platform">Guardian profile</p>
+          <h2 id="account-name">Guardian</h2>
           <div class="hero-meta" id="hero-meta"></div>
         </div>
-        <time id="updated-at">Sample data</time>
+        <time id="updated-at">Live public data</time>
       </header>
 
       <section class="tab-panel active" data-panel="overview" id="panel-overview" role="tabpanel">
@@ -1131,7 +1139,7 @@ function renderIndex(origin) {
           <section class="panel-block">
             <div class="section-head">
               <h3>Character roster</h3>
-              <p id="character-count">3 active characters</p>
+              <p id="character-count">Active characters</p>
             </div>
             <div class="character-grid" id="character-grid"></div>
           </section>
@@ -1178,7 +1186,7 @@ function renderIndex(origin) {
           <section class="panel-block">
             <div class="section-head">
               <h3>Activity matrix</h3>
-              <p id="activity-kills">PvE kills: 2,480,118</p>
+              <p id="activity-kills">PvE kills</p>
             </div>
             <div class="activity-bars" id="activity-bars"></div>
           </section>
@@ -1204,15 +1212,15 @@ function renderIndex(origin) {
           <section class="panel-block exotic-section">
             <div class="section-head">
               <h3>Exotics</h3>
-              <p id="exotic-detail">Collection sample</p>
+              <p id="exotic-detail">Public collection state</p>
             </div>
             <div class="exotic-meter">
               <svg class="exotic-ring" viewBox="0 0 120 120" aria-hidden="true">
                 <circle class="exotic-ring-track" cx="60" cy="60" r="51"></circle>
                 <circle class="exotic-ring-value" id="exotic-ring-value" cx="60" cy="60" r="51"></circle>
               </svg>
-              <strong id="exotic-count">124/151</strong>
-              <span id="exotic-status">Unlocked</span>
+              <strong id="exotic-count">Unavailable</strong>
+              <span id="exotic-status">Not loaded</span>
             </div>
           </section>
           <section class="panel-block">
@@ -1226,6 +1234,7 @@ function renderIndex(origin) {
       </section>
 
       <div class="warnings" id="warnings" aria-live="polite"></div>
+      </div>
     </section>
   </main>
   <script type="module" src="/assets/app.js"></script>

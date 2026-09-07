@@ -6,13 +6,13 @@ Suggested filename: `RAMA_ANTHONY Technical Portfolio Video.mp4`
 
 “Guardian Field Ledger is a full-stack analytics application that combines multiple Bungie API surfaces into one stable, accessible dashboard. I chose the domain because it resembles an institutional data problem: identity, activity, inventory, and reference data live in separate systems, and the user needs one coherent view plus longitudinal trends.”
 
-Show the Overview screen, then briefly click Progress, Gear, Activity, and Collections.
+Start on the empty launch screen, search a public Bungie name, and point out that the dashboard defaults to Overall. Toggle between Overall and one linked platform to show that every visible total, roster, activity, and collection is recalculated without another request. Then briefly click Progress, Gear, Activity, and Collections.
 
 ## 0:30–1:45 — System context and architecture
 
 Show the Mermaid diagram in `README.md` or `docs/ARCHITECTURE.md`.
 
-“The browser only talks to same-origin Worker endpoints. The Worker validates the request, keeps the API key server-side, fans out to public profile, historical stats, clan, linked-profile, and manifest endpoints, then normalizes those responses into a stable dashboard model. A repository stores compact snapshots in SQLite locally and D1 when hosted.”
+“The browser only talks to same-origin Worker endpoints. The Worker validates the request, keeps the API key server-side, fans out to public profile, historical stats, clan, linked-profile, and manifest endpoints, then normalizes those responses into a stable dashboard model. The client deduplicates cross-save character sets and derives the selected scope from normalized profiles. A repository stores compact snapshots in SQLite locally and D1 when hosted.”
 
 State the tradeoffs:
 

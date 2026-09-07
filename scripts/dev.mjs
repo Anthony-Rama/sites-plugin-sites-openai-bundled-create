@@ -17,6 +17,7 @@ env.DB = createLocalD1(path.join(root, "work", "guardian-ledger.sqlite"));
 const contentTypes = new Map([
   [".css", "text/css; charset=utf-8"],
   [".js", "text/javascript; charset=utf-8"],
+  [".mjs", "text/javascript; charset=utf-8"],
   [".png", "image/png"],
   [".jpg", "image/jpeg"],
   [".jpeg", "image/jpeg"],
@@ -91,7 +92,7 @@ function listen(candidatePort) {
 }
 
 function safeStaticPath(pathname) {
-  if (!pathname.startsWith("/assets/") && pathname !== "/screenshot.jpeg") {
+  if (!pathname.startsWith("/assets/") && pathname !== "/screenshot.jpeg" && pathname !== "/og.png") {
     return null;
   }
   const filePath = path.normalize(path.join(publicDir, pathname));

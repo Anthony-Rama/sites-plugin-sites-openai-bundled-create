@@ -6,10 +6,11 @@ The project is designed as a portfolio-quality example of the same engineering p
 
 ## Product capabilities
 
-- Search by Bungie name and linked platform.
+- Search once by Bungie name and automatically discover public linked platforms.
+- Start with a cross-platform overall view, then recalculate every dashboard surface instantly for a selected platform.
 - View character power, play time, equipped gear, exotics, clan, collections, records, and activity history.
 - Resolve item and activity hashes through the Destiny manifest.
-- Aggregate mode-specific historical statistics across a Destiny account.
+- Deduplicate cross-save character sets before aggregating mode-specific historical statistics.
 - Persist deduplicated progress snapshots in SQLite locally and Cloudflare D1 when hosted.
 - Visualize power, triumph, raid-clear, and PvE-kill trends.
 - Record sanitized operational audit events without storing API keys or full upstream payloads.
@@ -90,4 +91,3 @@ OAuth is intentionally left as a documented extension point. It would be require
 - [Security and accessibility review](docs/SECURITY.md)
 - [AI audit with accepted and rejected recommendations](docs/AI-AUDIT.md)
 - [Timed 5–10 minute video script](docs/VIDEO-WALKTHROUGH.md)
-

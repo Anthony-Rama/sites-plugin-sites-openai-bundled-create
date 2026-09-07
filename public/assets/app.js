@@ -1,205 +1,56 @@
-const demoProfile = {
-  account: {
-    displayName: "Astra-7#0421",
-    membershipTypeName: "Steam",
-    characterCount: 3,
-    dateLastPlayed: "2026-06-04T18:20:00Z"
-  },
-  linkedProfiles: [
-    { membershipTypeName: "Steam", displayName: "Astra-7#0421", isPublic: true },
-    { membershipTypeName: "Epic", displayName: "Astra Prime", isPublic: true }
-  ],
-  clan: {
-    name: "Prismatic Fireteam",
-    callsign: "PRSM",
-    memberCount: 91,
-    motto: "Stars over steel."
-  },
-  totals: {
-    timePlayedMinutes: 318420,
-    timePlayedLabel: "5.3k hours",
-    highestPower: 2021,
-    triumphScore: 184760,
-    collectionsAcquired: 4837,
-    collectionsVisible: 5921,
-    collectionPercent: 82,
-    recordsCompleted: 2120,
-    recordsVisible: 2870,
-    recordPercent: 74
-  },
-  collections: {
-    visible: 5921,
-    acquired: 4837,
-    locked: 1084,
-    hidden: 328,
-    percent: 82
-  },
-  records: {
-    visible: 2870,
-    completed: 2120,
-    redeemed: 1880,
-    percent: 74
-  },
-  craftables: {
-    visible: 146,
-    unlocked: 92,
-    percent: 63
-  },
-  metrics: {
-    tracked: 317,
-    visible: 317
-  },
-  commendations: {
-    totalScore: 3818,
-    best: 742
-  },
-  activity: {
-    raidClears: 417,
-    storyMissions: 1284,
-    strikes: 2308,
-    nightfalls: 722,
-    dungeons: 168,
-    pveKills: 2480118,
-    precisionKills: 721902,
-    pvpMatches: 1512,
-    pvpKd: 1.38,
-    trialsMatches: 244,
-    ironBannerMatches: 420,
-    gambitMatches: 318,
-    breakdown: [
-      { label: "Raids", value: 417, tone: "solar" },
-      { label: "Dungeons", value: 168, tone: "void" },
-      { label: "Missions", value: 1284, tone: "arc" },
-      { label: "Strikes", value: 2308, tone: "stasis" },
-      { label: "Nightfalls", value: 722, tone: "strand" },
-      { label: "Crucible", value: 1512, tone: "crimson" },
-      { label: "Gambit", value: 318, tone: "gambit" },
-      { label: "Trials", value: 244, tone: "trials" }
-    ],
-    weapons: [
-      { label: "Hand Cannon", value: 410382 },
-      { label: "Bow", value: 201120 },
-      { label: "Pulse Rifle", value: 178444 },
-      { label: "Fusion", value: 99420 },
-      { label: "Sword", value: 77014 }
-    ]
-  },
-  exotics: {
-    status: "ready",
-    acquired: 124,
-    total: 151,
-    percent: 82,
-    label: "124/151",
-    detail: "Public collection state"
-  },
-  characters: [
-    {
-      id: "1",
-      className: "Warlock",
-      raceName: "Awoken",
-      genderName: "Female",
-      light: 2021,
-      level: 50,
-      minutesPlayed: 139260,
-      artifactPowerBonus: 18,
-      lastPlayed: "2026-06-04T18:20:00Z",
-      emblemBackgroundPath: null,
-      equipment: demoEquipment("Warlock")
-    },
-    {
-      id: "2",
-      className: "Titan",
-      raceName: "Exo",
-      genderName: "Male",
-      light: 2017,
-      level: 50,
-      minutesPlayed: 104820,
-      artifactPowerBonus: 16,
-      lastPlayed: "2026-05-29T22:10:00Z",
-      emblemBackgroundPath: null,
-      equipment: demoEquipment("Titan")
-    },
-    {
-      id: "3",
-      className: "Hunter",
-      raceName: "Human",
-      genderName: "Female",
-      light: 2014,
-      level: 50,
-      minutesPlayed: 74340,
-      artifactPowerBonus: 14,
-      lastPlayed: "2026-05-12T01:44:00Z",
-      emblemBackgroundPath: null,
-      equipment: demoEquipment("Hunter")
-    }
-  ],
-  recentActivities: [
-    { name: "Salvation's Edge", mode: "Raid", period: "2026-06-04T18:20:00Z", kills: 722, deaths: 8, completed: true, durationSeconds: 4280 },
-    { name: "The Glassway", mode: "Nightfall", period: "2026-06-03T01:11:00Z", kills: 214, deaths: 4, completed: true, durationSeconds: 1324 },
-    { name: "Control", mode: "Crucible", period: "2026-06-02T23:31:00Z", kills: 29, deaths: 18, completed: true, durationSeconds: 604 }
-  ],
-  history: [
-    { capturedAt: "2026-01-05T18:20:00Z", power: 1990, triumphScore: 171220, collectionPercent: 76, raidClears: 350, dungeonClears: 132, pveKills: 2140118, pvpKd: 1.31, commendationScore: 3010 },
-    { capturedAt: "2026-02-09T18:20:00Z", power: 1998, triumphScore: 175480, collectionPercent: 78, raidClears: 368, dungeonClears: 140, pveKills: 2218200, pvpKd: 1.32, commendationScore: 3188 },
-    { capturedAt: "2026-03-16T18:20:00Z", power: 2004, triumphScore: 178110, collectionPercent: 79, raidClears: 379, dungeonClears: 147, pveKills: 2281520, pvpKd: 1.34, commendationScore: 3350 },
-    { capturedAt: "2026-04-20T18:20:00Z", power: 2010, triumphScore: 180840, collectionPercent: 80, raidClears: 392, dungeonClears: 154, pveKills: 2350440, pvpKd: 1.35, commendationScore: 3514 },
-    { capturedAt: "2026-05-18T18:20:00Z", power: 2016, triumphScore: 182910, collectionPercent: 81, raidClears: 405, dungeonClears: 161, pveKills: 2419778, pvpKd: 1.37, commendationScore: 3670 },
-    { capturedAt: "2026-06-04T18:20:00Z", power: 2021, triumphScore: 184760, collectionPercent: 82, raidClears: 417, dungeonClears: 168, pveKills: 2480118, pvpKd: 1.38, commendationScore: 3818 }
-  ],
-  storage: { enabled: true, persisted: true, reason: "created" },
-  warnings: [],
-  updatedAt: null
-};
-
 const state = {
-  profile: demoProfile,
+  profile: null,
+  profiles: new Map(),
+  activeScope: "overall",
   configured: false,
   busy: false
 };
 
-const form = document.querySelector("#lookup-form");
-const statusNode = document.querySelector("#request-status");
-const configNode = document.querySelector("#config-status");
-const membershipList = document.querySelector("#membership-list");
-const lookupButton = document.querySelector("#lookup-button");
+const select = (selector) => typeof document === "undefined" ? null : document.querySelector(selector);
+const form = select("#lookup-form");
+const statusNode = select("#request-status");
+const configNode = select("#config-status");
+const lookupButton = select("#lookup-button");
+const emptyState = select("#empty-state");
+const profileContent = select("#profile-content");
+const platformFilter = select("#platform-filter");
+const scopeSummary = select("#scope-summary");
+const viewTabs = select("#view-tabs");
+const modeStack = select("#mode-stack");
 
-renderProfile(demoProfile);
-setupTabs();
-loadConfig();
+if (form) {
+  setupTabs();
+  loadConfig();
+  form.addEventListener("submit", handleSearch);
+}
 
-form.addEventListener("submit", async (event) => {
+async function handleSearch(event) {
   event.preventDefault();
   const data = new FormData(form);
-  setBusy(true, "Searching Bungie profile");
-  membershipList.replaceChildren();
+  setBusy(true, "Resolving linked profiles");
   try {
     const result = await apiPost("/api/search", {
       bungieName: data.get("bungieName"),
-      membershipType: data.get("membershipType")
+      membershipType: -1
     });
     if (!result.memberships.length) {
-      setStatus("No Destiny profile found for that Bungie name.", true);
+      setStatus("No public Destiny profile found for that Bungie name.", true);
       return;
     }
-    if (result.memberships.length === 1) {
-      await loadStats(result.memberships[0]);
-      return;
-    }
-    renderMemberships(result.memberships);
-    setStatus("Choose a linked profile.", false);
+    await loadLinkedProfiles(result.memberships);
   } catch (error) {
     setStatus(error.message, true);
   } finally {
     setBusy(false);
   }
-});
+}
 
 async function loadConfig() {
   try {
     const response = await fetch("/api/config", { headers: { accept: "application/json" } });
     const config = await response.json();
     state.configured = Boolean(config.configured);
-    configNode.textContent = state.configured ? "Live Bungie API ready" : "BUNGIE_API_KEY missing";
+    configNode.textContent = state.configured ? "Bungie API online" : "Service unavailable";
     configNode.classList.toggle("warning", !state.configured);
   } catch {
     configNode.textContent = "API status unavailable";
@@ -237,44 +88,94 @@ function setupTabs() {
   }
 }
 
-function renderMemberships(memberships) {
-  membershipList.replaceChildren();
-  for (const membership of memberships) {
+async function loadLinkedProfiles(memberships) {
+  const loadedProfiles = new Map();
+  const attempted = new Set();
+  const loadBatch = async (batch) => {
+    const unique = batch.filter((membership) => {
+      const key = profileKey(membership);
+      if (!membership?.membershipId || attempted.has(key)) return false;
+      attempted.add(key);
+      return true;
+    });
+    const results = await Promise.allSettled(unique.map(loadStats));
+    for (const result of results) {
+      if (result.status === "fulfilled") {
+        loadedProfiles.set(profileKey(result.value), result.value);
+      }
+    }
+    return results.filter((result) => result.status === "fulfilled").map((result) => result.value);
+  };
+
+  const initialProfiles = await loadBatch(memberships);
+  const discovered = initialProfiles.flatMap((profile) => profile.linkedProfiles || [])
+    .filter((membership) => membership.isPublic !== false);
+  await loadBatch(discovered);
+
+  if (!loadedProfiles.size) {
+    throw new Error("The linked profiles were found, but their public Destiny data could not be loaded.");
+  }
+
+  state.profiles = loadedProfiles;
+  renderPlatformFilter();
+  selectScope("overall");
+  emptyState.hidden = true;
+  profileContent.hidden = false;
+  viewTabs.hidden = false;
+  modeStack.hidden = false;
+  const count = state.profiles.size;
+  setStatus(`${count} linked profile${count === 1 ? "" : "s"} loaded.`, false);
+}
+
+function renderPlatformFilter() {
+  const options = platformOptions([...state.profiles.values()]);
+  platformFilter.replaceChildren();
+  const scopes = [
+    { key: "overall", label: "Overall" },
+    ...options.map((option) => ({ key: option.key, label: option.membershipTypeName }))
+  ];
+  for (const scope of scopes) {
     const button = document.createElement("button");
     button.type = "button";
-    button.className = "membership-option";
-    button.innerHTML = `
-      <span>${escapeHtml(membership.displayName)}</span>
-      <small>${escapeHtml(membership.membershipTypeName)}</small>
-    `;
-    button.addEventListener("click", () => loadStats(membership));
-    membershipList.append(button);
+    button.textContent = scope.label;
+    button.dataset.scope = scope.key;
+    button.setAttribute("aria-pressed", String(scope.key === state.activeScope));
+    button.addEventListener("click", () => selectScope(scope.key));
+    platformFilter.append(button);
   }
 }
 
-async function loadStats(membership) {
-  setBusy(true, `Loading ${membership.membershipTypeName} profile`);
-  try {
-    const profile = await apiPost("/api/stats", {
-      membershipType: membership.membershipType,
-      membershipId: membership.membershipId
-    });
-    state.profile = profile;
-    renderProfile(profile);
-    membershipList.replaceChildren();
-    setStatus("Live Guardian profile loaded.", false);
-  } catch (error) {
-    setStatus(error.message, true);
-  } finally {
-    setBusy(false);
+function loadStats(membership) {
+  return apiPost("/api/stats", {
+    membershipType: membership.membershipType,
+    membershipId: membership.membershipId
+  });
+}
+
+function selectScope(scope) {
+  const profiles = [...state.profiles.values()];
+  const profile = scope === "overall" ? aggregateProfiles(profiles) : state.profiles.get(scope);
+  if (!profile) return;
+
+  state.activeScope = scope;
+  state.profile = profile;
+  for (const button of platformFilter.querySelectorAll("button")) {
+    const active = button.dataset.scope === scope;
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-pressed", String(active));
   }
+  const consolidated = profile.scope?.profileCount || 1;
+  scopeSummary.textContent = scope === "overall"
+    ? `${consolidated} data source${consolidated === 1 ? "" : "s"} consolidated`
+    : `${profile.account.membershipTypeName} profile`;
+  renderProfile(profile);
 }
 
 function renderProfile(profile) {
   const primaryCharacter = profile.characters[0];
   document.querySelector("#account-name").textContent = profile.account.displayName || "Guardian";
   document.querySelector("#account-platform").textContent = profile.account.membershipTypeName || "Destiny";
-  document.querySelector("#updated-at").textContent = profile.updatedAt ? `Updated ${formatDate(profile.updatedAt)}` : "Sample data";
+  document.querySelector("#updated-at").textContent = profile.updatedAt ? `Updated ${formatDate(profile.updatedAt)}` : "Live public data";
   document.querySelector("#character-count").textContent = `${profile.characters.length} active character${profile.characters.length === 1 ? "" : "s"}`;
   document.querySelector("#link-count").textContent = `${profile.linkedProfiles.length || 0} linked profile${profile.linkedProfiles.length === 1 ? "" : "s"}`;
 
@@ -294,6 +195,7 @@ function renderProfile(profile) {
 
 function renderProgress(profile) {
   const history = Array.isArray(profile.history) ? profile.history : [];
+  const isOverall = profile.scope?.type === "overall";
   const controls = document.querySelector("#trend-controls");
   const metrics = [
     { key: "power", label: "Power", format: formatNumber },
@@ -319,12 +221,16 @@ function renderProgress(profile) {
   }
   draw(metrics[0]);
 
-  document.querySelector("#history-summary").textContent = history.length > 1
+  document.querySelector("#history-summary").textContent = isOverall
+    ? "Choose a platform above to inspect its durable timeline"
+    : history.length > 1
     ? `${history.length} snapshots across ${formatDateRange(history)}`
     : history.length === 1
       ? "First snapshot recorded; trends appear after stats change"
       : "No durable snapshots are available yet";
-  document.querySelector("#storage-status").textContent = profile.storage?.enabled
+  document.querySelector("#storage-status").textContent = isOverall
+    ? "History remains isolated by profile"
+    : profile.storage?.enabled
     ? profile.storage.persisted ? "Snapshot recorded" : "History current"
     : "Database binding unavailable";
   document.querySelector("#snapshot-list").innerHTML = history.slice().reverse().slice(0, 8).map((snapshot) => `
@@ -402,8 +308,10 @@ function renderHero(profile, character) {
 }
 
 function renderModeStack(profile) {
+  const isOverall = profile.scope?.type === "overall";
   const items = [
-    ["Public profile", profile.account.membershipTypeName || "Destiny"],
+    ["Current scope", isOverall ? "Overall" : profile.account.membershipTypeName || "Destiny"],
+    ["Profiles", isOverall ? profile.scope.profileCount : 1],
     ["Bungie API", state.configured ? "Ready" : "Missing key"],
     ["Data mode", "Read-only"]
   ];
@@ -646,17 +554,6 @@ function classTone(className) {
   return "guardian";
 }
 
-function demoEquipment(className) {
-  return [
-    { name: className === "Warlock" ? "Song of Flame" : "Prismatic Light", slot: "Subclass", tier: "Legendary", power: 0, damageType: "Solar" },
-    { name: "Khvostov 7G-0X", slot: "Kinetic Weapons", tier: "Exotic", power: 2020, damageType: "Kinetic", isExotic: true },
-    { name: "Nullify", slot: "Energy Weapons", tier: "Legendary", power: 2018, damageType: "Solar" },
-    { name: "Edge Transit", slot: "Power Weapons", tier: "Legendary", power: 2022, damageType: "Void" },
-    { name: className === "Titan" ? "Hazardous Propulsion" : className === "Hunter" ? "Celestial Nighthawk" : "Speaker's Sight", slot: "Helmet", tier: "Exotic", power: 2020, isExotic: true },
-    { name: "Pale Heart Plate", slot: "Chest Armor", tier: "Legendary", power: 2019 }
-  ];
-}
-
 function formatNumber(value) {
   return Number(value || 0).toLocaleString("en-US");
 }
@@ -699,6 +596,219 @@ function isBungieImage(value) {
   return typeof value === "string" && value.startsWith("https://www.bungie.net/");
 }
 
+const additiveActivityFields = [
+  "raidClears",
+  "storyMissions",
+  "strikes",
+  "nightfalls",
+  "dungeons",
+  "pveKills",
+  "precisionKills",
+  "pvpMatches",
+  "pvpKills",
+  "pvpDeaths",
+  "trialsMatches",
+  "ironBannerMatches",
+  "gambitMatches"
+];
+
+function profileKey(profileOrMembership) {
+  const account = profileOrMembership?.account || profileOrMembership || {};
+  return `${Number(account.membershipType)}:${String(account.membershipId || "")}`;
+}
+
+function platformOptions(profiles) {
+  const options = new Map();
+  for (const profile of profiles || []) {
+    const account = profile?.account;
+    if (!account?.membershipId) continue;
+    const key = profileKey(profile);
+    options.set(key, {
+      key,
+      membershipType: Number(account.membershipType),
+      membershipId: String(account.membershipId),
+      membershipTypeName: account.membershipTypeName || "Destiny",
+      displayName: account.displayName || "Guardian"
+    });
+  }
+  return [...options.values()].sort((a, b) => a.membershipTypeName.localeCompare(b.membershipTypeName));
+}
+
+function aggregateProfiles(inputProfiles) {
+  const profiles = deduplicateCrossSaveProfiles(inputProfiles || []);
+  if (!profiles.length) return null;
+
+  const characters = uniqueBy(
+    profiles.flatMap((profile) => profile.characters || []),
+    (character) => String(character.id || "")
+  ).sort((a, b) => dateValue(b.lastPlayed) - dateValue(a.lastPlayed));
+  const collections = sumSection(profiles, "collections", ["visible", "acquired", "locked", "hidden"]);
+  const records = sumSection(profiles, "records", ["visible", "completed", "redeemed"]);
+  const craftables = sumSection(profiles, "craftables", ["visible", "unlocked"]);
+  const metrics = sumSection(profiles, "metrics", ["tracked", "visible"]);
+  const commendations = sumSection(profiles, "commendations", ["totalScore", "best"]);
+  const activity = aggregateActivity(profiles);
+  const exotics = aggregateExotics(profiles);
+  const linkedProfiles = platformOptions(inputProfiles).map((option) => ({
+    membershipType: option.membershipType,
+    membershipTypeName: option.membershipTypeName,
+    membershipId: option.membershipId,
+    displayName: option.displayName,
+    isPublic: true
+  }));
+  const timePlayedMinutes = characters.reduce((sumValue, character) => sumValue + numberValue(character.minutesPlayed), 0);
+  const displayName = profiles.find((profile) => profile.account?.displayName)?.account.displayName || "Guardian";
+
+  return {
+    account: {
+      membershipType: -1,
+      membershipTypeName: "All platforms",
+      membershipId: "overall",
+      displayName,
+      dateLastPlayed: latestDate(profiles.map((profile) => profile.account?.dateLastPlayed)),
+      characterCount: characters.length
+    },
+    totals: {
+      timePlayedMinutes,
+      timePlayedLabel: formatMinutes(timePlayedMinutes),
+      highestPower: characters.reduce((highest, character) => Math.max(highest, numberValue(character.light)), 0),
+      triumphScore: sumProfiles(profiles, (profile) => profile.totals?.triumphScore),
+      collectionsAcquired: collections.acquired,
+      collectionsVisible: collections.visible,
+      collectionPercent: percent(collections.acquired, collections.visible),
+      recordsCompleted: records.completed,
+      recordsVisible: records.visible,
+      recordPercent: percent(records.completed, records.visible)
+    },
+    collections: { ...collections, percent: percent(collections.acquired, collections.visible) },
+    records: { ...records, percent: percent(records.completed, records.visible) },
+    craftables: { ...craftables, percent: percent(craftables.unlocked, craftables.visible) },
+    metrics,
+    commendations,
+    progression: {},
+    activity,
+    characters,
+    linkedProfiles,
+    clan: profiles.find((profile) => profile.clan)?.clan || null,
+    exotics,
+    recentActivities: uniqueBy(
+      profiles.flatMap((profile) => profile.recentActivities || []),
+      (activityItem) => `${activityItem.period || ""}:${activityItem.mode || ""}:${activityItem.name || ""}`
+    ).sort((a, b) => dateValue(b.period) - dateValue(a.period)).slice(0, 16),
+    history: [],
+    storage: {
+      enabled: profiles.some((profile) => profile.storage?.enabled),
+      persisted: false,
+      reason: "combined_view"
+    },
+    warnings: uniqueBy(profiles.flatMap((profile) => profile.warnings || []), (warning) => warning),
+    updatedAt: latestDate(profiles.map((profile) => profile.updatedAt)),
+    scope: {
+      type: "overall",
+      profileCount: profiles.length,
+      platformCount: linkedProfiles.length
+    }
+  };
+}
+
+function deduplicateCrossSaveProfiles(profiles) {
+  const distinct = new Map();
+  for (const profile of (profiles || []).filter(Boolean)) {
+    const characterIds = (profile.characters || []).map((character) => String(character.id || "")).filter(Boolean).sort();
+    const identity = characterIds.length ? `characters:${characterIds.join(",")}` : `account:${profileKey(profile)}`;
+    const existing = distinct.get(identity);
+    if (!existing || dateValue(profile.updatedAt) > dateValue(existing.updatedAt)) {
+      distinct.set(identity, profile);
+    }
+  }
+  return [...distinct.values()];
+}
+
+function aggregateActivity(profiles) {
+  const totals = Object.fromEntries(additiveActivityFields.map((field) => [field, sumProfiles(profiles, (profile) => profile.activity?.[field])]));
+  const fallbackKdWeight = sumProfiles(profiles, (profile) => profile.activity?.pvpMatches);
+  const fallbackKd = fallbackKdWeight
+    ? profiles.reduce((total, profile) => total + numberValue(profile.activity?.pvpKd) * numberValue(profile.activity?.pvpMatches), 0) / fallbackKdWeight
+    : 0;
+  const kd = totals.pvpDeaths ? totals.pvpKills / totals.pvpDeaths : fallbackKd;
+
+  return {
+    ...totals,
+    pvpKd: Number(kd.toFixed(2)),
+    breakdown: sumNamedEntries(profiles, "breakdown"),
+    weapons: sumNamedEntries(profiles, "weapons").sort((a, b) => b.value - a.value).slice(0, 8)
+  };
+}
+
+function aggregateExotics(profiles) {
+  const ready = profiles.map((profile) => profile.exotics).filter((exotics) => exotics?.status === "ready");
+  if (!ready.length) {
+    return {
+      status: "unavailable",
+      acquired: null,
+      total: null,
+      percent: 0,
+      label: "Unavailable",
+      detail: "Public collection state was unavailable"
+    };
+  }
+  const acquired = ready.reduce((total, exotics) => total + numberValue(exotics.acquired), 0);
+  const total = ready.reduce((count, exotics) => count + numberValue(exotics.total), 0);
+  return {
+    status: "ready",
+    acquired,
+    total,
+    percent: percent(acquired, total),
+    label: `${acquired}/${total}`,
+    detail: `${ready.length} profile${ready.length === 1 ? "" : "s"} combined`
+  };
+}
+
+function sumNamedEntries(profiles, field) {
+  const entries = new Map();
+  for (const profile of profiles) {
+    for (const item of profile.activity?.[field] || []) {
+      const current = entries.get(item.label) || { label: item.label, value: 0, tone: item.tone };
+      current.value += numberValue(item.value);
+      if (!current.tone && item.tone) current.tone = item.tone;
+      entries.set(item.label, current);
+    }
+  }
+  return [...entries.values()];
+}
+
+function sumSection(profiles, section, fields) {
+  return Object.fromEntries(fields.map((field) => [field, sumProfiles(profiles, (profile) => profile[section]?.[field])]));
+}
+
+function sumProfiles(profiles, pick) {
+  return profiles.reduce((total, profile) => total + numberValue(pick(profile)), 0);
+}
+
+function uniqueBy(items, keyFor) {
+  const values = new Map();
+  for (const item of items) {
+    const key = keyFor(item);
+    if (key && !values.has(key)) values.set(key, item);
+  }
+  return [...values.values()];
+}
+
+function latestDate(values) {
+  const timestamps = values.map(dateValue).filter((value) => value > 0);
+  return timestamps.length ? new Date(Math.max(...timestamps)).toISOString() : null;
+}
+
+function dateValue(value) {
+  const parsed = Date.parse(value || "");
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function numberValue(value) {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
 function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, (char) => ({
     "&": "&amp;",
@@ -708,3 +818,5 @@ function escapeHtml(value) {
     "'": "&#39;"
   })[char]);
 }
+
+export { aggregateProfiles, deduplicateCrossSaveProfiles, platformOptions, profileKey };
