@@ -5,7 +5,8 @@ import {
   enforceRateLimit,
   normalizeHistoricalStats,
   parseBungieName,
-  summarizeActivity
+  summarizeActivity,
+  summarizeSearchMemberships
 } from "../src/worker.mjs";
 import {
   aggregateProfiles,
@@ -32,6 +33,29 @@ test("Bungie names require a display name and numeric discriminator", () => {
   });
   assert.throws(() => parseBungieName("Ada-1"), /Guardian#1234/);
   assert.throws(() => parseBungieName("Ada-1#nope"), /Guardian#1234/);
+});
+
+test("search results preserve cross-save metadata for platform projection", () => {
+  const memberships = summarizeSearchMemberships([{
+    membershipType: 3,
+    membershipId: "4611686018519616986",
+    bungieGlobalDisplayName: "xLightingThiefx",
+    bungieGlobalDisplayNameCode: 5491,
+    isPublic: true,
+    crossSaveOverride: 1,
+    applicableMembershipTypes: [2, 3, 6, 1]
+  }]);
+
+  assert.deepEqual(memberships[0], {
+    membershipType: 3,
+    membershipTypeName: "Steam",
+    membershipId: "4611686018519616986",
+    displayName: "xLightingThiefx#5491",
+    iconPath: null,
+    isPublic: true,
+    crossSaveOverride: 1,
+    applicableMembershipTypes: [2, 3, 6, 1]
+  });
 });
 
 test("expensive public endpoints enforce a bounded per-client request budget", () => {

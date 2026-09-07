@@ -110,15 +110,24 @@ async function handleSearch(request, env) {
     })
   }));
 
-  const memberships = (result.Response || []).slice(0, SEARCH_LIMIT).map((entry) => ({
+  const memberships = summarizeSearchMemberships(result.Response);
+
+  return jsonResponse({ memberships });
+}
+
+function summarizeSearchMemberships(response) {
+  return (response || []).slice(0, SEARCH_LIMIT).map((entry) => ({
     membershipType: Number(entry.membershipType),
     membershipTypeName: membershipNames.get(Number(entry.membershipType)) || "Destiny",
     membershipId: String(entry.membershipId || entry.destinyMembershipId || ""),
     displayName: formatDisplayName(entry),
-    iconPath: absoluteBungiePath(entry.iconPath)
+    iconPath: absoluteBungiePath(entry.iconPath),
+    isPublic: entry.isPublic !== false,
+    crossSaveOverride: Number(entry.crossSaveOverride || 0),
+    applicableMembershipTypes: Array.isArray(entry.applicableMembershipTypes)
+      ? entry.applicableMembershipTypes.map(Number).filter(Number.isFinite)
+      : []
   })).filter((entry) => entry.membershipId && Number.isFinite(entry.membershipType));
-
-  return jsonResponse({ memberships });
 }
 
 async function handleStats(request, env, requestId, startedAt) {
@@ -1309,5 +1318,6 @@ export {
   enforceRateLimit,
   normalizeHistoricalStats,
   parseBungieName,
-  summarizeActivity
+  summarizeActivity,
+  summarizeSearchMemberships
 };
