@@ -1101,6 +1101,8 @@ function renderIndex(origin) {
   <meta name="twitter:title" content="Guardian Field Ledger">
   <meta name="twitter:description" content="A secure, full-stack Destiny 2 player intelligence dashboard.">
   <meta name="twitter:image" content="${socialImageUrl}">
+  <meta name="theme-color" content="#050708">
+  <link rel="preload" as="image" href="/screenshot.jpeg" fetchpriority="high">
   <link rel="stylesheet" href="/assets/app.css">
 </head>
 <body>
@@ -1110,29 +1112,29 @@ function renderIndex(origin) {
       <div class="brand-row">
         <span class="sigil" aria-hidden="true"><i></i></span>
         <div>
-          <p class="eyebrow">Vanguard archive</p>
+          <p class="eyebrow">Vanguard intelligence network</p>
           <h1>Guardian Field Ledger</h1>
         </div>
       </div>
 
       <form class="lookup-form" id="lookup-form">
-        <label for="bungie-name">Bungie name</label>
+        <label for="bungie-name">Guardian lookup</label>
         <div class="search-row">
           <input id="bungie-name" name="bungieName" type="text" inputmode="text" autocomplete="off" spellcheck="false" placeholder="Guardian#1234" maxlength="64" required>
-          <button type="submit" id="lookup-button">Search</button>
+          <button type="submit" id="lookup-button">Find Guardian</button>
         </div>
       </form>
 
       <div class="status-stack">
-        <div class="status-pill muted" id="request-status">Enter a Bungie name to begin</div>
+        <div class="status-pill muted" id="request-status" role="status" aria-live="polite">Network ready</div>
       </div>
 
       <nav class="tab-list" id="view-tabs" role="tablist" aria-label="Dashboard views" hidden>
-        <button type="button" class="active" data-tab="overview" role="tab" aria-selected="true" aria-controls="panel-overview">Overview</button>
-        <button type="button" data-tab="progress" role="tab" aria-selected="false" aria-controls="panel-progress" tabindex="-1">Progress</button>
-        <button type="button" data-tab="gear" role="tab" aria-selected="false" aria-controls="panel-gear" tabindex="-1">Gear</button>
-        <button type="button" data-tab="activity" role="tab" aria-selected="false" aria-controls="panel-activity" tabindex="-1">Activity</button>
-        <button type="button" data-tab="collections" role="tab" aria-selected="false" aria-controls="panel-collections" tabindex="-1">Collections</button>
+        <button type="button" class="active" data-tab="overview" data-index="01" role="tab" aria-selected="true" aria-controls="panel-overview">Overview</button>
+        <button type="button" data-tab="progress" data-index="02" role="tab" aria-selected="false" aria-controls="panel-progress" tabindex="-1">Progress</button>
+        <button type="button" data-tab="gear" data-index="03" role="tab" aria-selected="false" aria-controls="panel-gear" tabindex="-1">Gear</button>
+        <button type="button" data-tab="activity" data-index="04" role="tab" aria-selected="false" aria-controls="panel-activity" tabindex="-1">Activity</button>
+        <button type="button" data-tab="collections" data-index="05" role="tab" aria-selected="false" aria-controls="panel-collections" tabindex="-1">Collections</button>
       </nav>
 
       <div class="mode-stack" id="mode-stack" hidden></div>
@@ -1140,17 +1142,28 @@ function renderIndex(origin) {
 
     <section class="dashboard" id="dashboard" aria-label="Guardian dashboard">
       <section class="empty-state" id="empty-state">
+        <div class="empty-reticle" aria-hidden="true"><i></i><i></i><i></i></div>
+        <div class="empty-readout" aria-hidden="true">
+          <span>VNG // 7A</span>
+          <span>EDZ 48.928N</span>
+          <span>LINK STANDBY</span>
+        </div>
         <div class="empty-copy">
-          <p class="eyebrow">Public Guardian intelligence</p>
-          <h2>Awaiting Guardian</h2>
-          <p>Enter a Bungie name to compile your legend across every linked platform.</p>
+          <p class="eyebrow">The Director is listening</p>
+          <h2>Eyes up,<br>Guardian.</h2>
+          <p>Resolve a Bungie identity and open a unified record of combat, progression, gear, collections, and linked worlds.</p>
+          <div class="empty-tags" aria-label="Available intelligence">
+            <span>Combat record</span>
+            <span>Loadouts</span>
+            <span>Triumphs</span>
+          </div>
         </div>
       </section>
 
       <div class="profile-content" id="profile-content" hidden>
       <header class="dashboard-toolbar">
         <div>
-          <span>Data scope</span>
+          <span>Active telemetry scope</span>
           <strong id="scope-summary">Linked profiles</strong>
         </div>
         <div class="platform-filter" id="platform-filter" role="group" aria-label="Filter stats by linked platform"></div>
@@ -1169,7 +1182,10 @@ function renderIndex(origin) {
           <h2 id="account-name" tabindex="-1">Guardian</h2>
           <div class="hero-meta" id="hero-meta"></div>
         </div>
-        <time id="updated-at">Live public data</time>
+        <div class="hero-transmission">
+          <span>Live telemetry</span>
+          <time id="updated-at">Live public data</time>
+        </div>
       </header>
 
       <section class="tab-panel active" data-panel="overview" id="panel-overview" role="tabpanel">

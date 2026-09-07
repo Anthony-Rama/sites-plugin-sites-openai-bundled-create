@@ -307,6 +307,8 @@ function renderHero(profile, character) {
   const emblem = document.querySelector("#hero-emblem");
   if (isBungieImage(character?.emblemBackgroundPath)) {
     emblem.src = character.emblemBackgroundPath;
+    emblem.decoding = "async";
+    emblem.fetchPriority = "high";
     emblem.hidden = false;
     hero.classList.add("has-emblem");
   } else {
@@ -368,7 +370,7 @@ function renderCharacters(characters) {
     const article = document.createElement("article");
     article.className = `character-card ${classTone(character.className)}`;
     const emblem = isBungieImage(character.emblemBackgroundPath)
-      ? `<img class="character-emblem" src="${character.emblemBackgroundPath}" alt="">`
+      ? `<img class="character-emblem" src="${character.emblemBackgroundPath}" alt="" loading="lazy" decoding="async">`
       : "";
     const equippedExotics = (character.equipment || []).filter((item) => item.isExotic).slice(0, 2);
     article.innerHTML = `
@@ -441,7 +443,7 @@ function renderGear(characters) {
 function renderGearItem(item) {
   return `
     <article class="gear-item ${item.isExotic ? "exotic" : ""}">
-      ${isBungieImage(item.icon) ? `<img src="${item.icon}" alt="">` : "<span class=\"gear-fallback\"></span>"}
+      ${isBungieImage(item.icon) ? `<img src="${item.icon}" alt="" loading="lazy" decoding="async">` : "<span class=\"gear-fallback\"></span>"}
       <div>
         <strong>${escapeHtml(item.name)}</strong>
         <span>${escapeHtml(item.slot)}${item.damageType ? ` / ${escapeHtml(item.damageType)}` : ""}</span>
@@ -482,7 +484,7 @@ function renderRecent(activities) {
   document.querySelector("#recent-count").textContent = `${activities.length} recent activit${activities.length === 1 ? "y" : "ies"}`;
   document.querySelector("#recent-list").innerHTML = activities.map((activity) => `
     <article class="recent-item">
-      ${isBungieImage(activity.icon) ? `<img src="${activity.icon}" alt="">` : "<span class=\"activity-fallback\"></span>"}
+      ${isBungieImage(activity.icon) ? `<img src="${activity.icon}" alt="" loading="lazy" decoding="async">` : "<span class=\"activity-fallback\"></span>"}
       <div>
         <strong>${escapeHtml(activity.name)}</strong>
         <span>${escapeHtml(activity.mode)} / ${activity.period ? escapeHtml(formatDate(activity.period)) : "Unknown time"}</span>
@@ -555,9 +557,10 @@ async function apiPost(url, body, signal) {
 function setBusy(busy, message) {
   state.busy = busy;
   lookupButton.disabled = busy;
-  lookupButton.textContent = busy ? "Loading" : "Search";
+  lookupButton.textContent = busy ? "Scanning" : "Find Guardian";
   form.setAttribute("aria-busy", String(busy));
   document.querySelector("#dashboard").setAttribute("aria-busy", String(busy));
+  statusNode.classList.toggle("muted", !busy && !state.profile);
   statusNode.classList.toggle("is-loading", busy);
   statusNode.classList.toggle("success", !busy && Boolean(state.profile));
   if (message) {
