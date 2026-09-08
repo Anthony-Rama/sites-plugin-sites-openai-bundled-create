@@ -163,6 +163,13 @@ test("activity summary maps Bungie modes and derives PvP K/D", () => {
   assert.equal(activity.pvpKills, 300);
   assert.equal(activity.pvpDeaths, 200);
   assert.equal(activity.pvpKd, 1.5);
+  assert.deepEqual(activity.breakdown.find((item) => item.label === "Raids"), {
+    label: "Raids",
+    value: 18,
+    unit: "clears",
+    tone: "solar"
+  });
+  assert.equal(activity.breakdown.find((item) => item.label === "Crucible").unit, "matches");
   assert.deepEqual(activity.weapons[0], { label: "Bow", value: 80 });
 });
 
@@ -237,7 +244,7 @@ function profile({ type, id, platform, characterId, minutes, raids, pvpKills, pv
       trialsMatches: 1,
       ironBannerMatches: 2,
       gambitMatches: 3,
-      breakdown: [{ label: "Raids", value: raids, tone: "solar" }],
+      breakdown: [{ label: "Raids", value: raids, unit: "clears", tone: "solar" }],
       weapons: [{ label: "Bow", value: 40 }]
     },
     characters: [{ id: characterId, className: "Titan", light: 2000, minutesPlayed: minutes, lastPlayed: "2026-09-07T12:00:00Z" }],

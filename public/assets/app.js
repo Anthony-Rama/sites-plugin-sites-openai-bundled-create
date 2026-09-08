@@ -229,7 +229,6 @@ function renderProfile(profile) {
   renderHero(profile, primaryCharacter);
   renderModeStack(profile);
   renderMetrics(profile);
-  renderProgress(profile);
   renderCharacters(profile.characters);
   renderIdentity(profile);
   renderGear(profile.characters);
@@ -239,97 +238,6 @@ function renderProfile(profile) {
   renderCollections(profile);
   renderJourney(profile, journeyForActiveScope());
   renderWarnings(profile.warnings || []);
-}
-
-function renderProgress(profile) {
-  const history = Array.isArray(profile.history) ? profile.history : [];
-  const isOverall = profile.scope?.type === "overall";
-  const controls = document.querySelector("#trend-controls");
-  const metrics = [
-    { key: "power", label: "Power", format: formatNumber },
-    { key: "triumphScore", label: "Triumphs", format: formatNumber },
-    { key: "raidClears", label: "Raids", format: formatNumber },
-    { key: "pveKills", label: "PvE kills", format: formatCompact }
-  ];
-  controls.innerHTML = metrics.map((metric, index) => `
-    <button type="button" class="${index === 0 ? "active" : ""}" data-trend-metric="${metric.key}">${metric.label}</button>
-  `).join("");
-
-  const draw = (metric) => {
-    for (const button of controls.querySelectorAll("button")) {
-      button.classList.toggle("active", button.dataset.trendMetric === metric.key);
-    }
-    drawTrendChart(history, metric);
-  };
-  for (const button of controls.querySelectorAll("button")) {
-    button.addEventListener("click", () => {
-      const metric = metrics.find((item) => item.key === button.dataset.trendMetric);
-      if (metric) draw(metric);
-    });
-  }
-  draw(metrics[0]);
-
-  document.querySelector("#history-summary").textContent = isOverall
-    ? "Choose a platform above to inspect its durable timeline"
-    : history.length > 1
-    ? `${history.length} snapshots across ${formatDateRange(history)}`
-    : history.length === 1
-      ? "First snapshot recorded; trends appear after stats change"
-      : "No durable snapshots are available yet";
-  document.querySelector("#storage-status").textContent = isOverall
-    ? "History remains isolated by profile"
-    : profile.storage?.enabled
-    ? profile.storage.persisted ? "Snapshot recorded" : "History current"
-    : "Database binding unavailable";
-  document.querySelector("#snapshot-list").innerHTML = history.slice().reverse().slice(0, 8).map((snapshot) => `
-    <article class="snapshot-row">
-      <time>${escapeHtml(formatDate(snapshot.capturedAt))}</time>
-      <span>Power <strong>${formatNumber(snapshot.power)}</strong></span>
-      <span>Triumphs <strong>${formatNumber(snapshot.triumphScore)}</strong></span>
-      <span>Raids <strong>${formatNumber(snapshot.raidClears)}</strong></span>
-      <span>Collection <strong>${formatNumber(snapshot.collectionPercent)}%</strong></span>
-    </article>
-  `).join("") || "<p>No profile snapshots yet. Load a live Guardian to create the first one.</p>";
-}
-
-function drawTrendChart(history, metric) {
-  const host = document.querySelector("#trend-chart");
-  if (!history.length) {
-    host.innerHTML = "<p>Load a live Guardian to begin a progress timeline.</p>";
-    return;
-  }
-  const width = 900;
-  const height = 280;
-  const padding = { top: 34, right: 28, bottom: 42, left: 62 };
-  const values = history.map((item) => Number(item[metric.key]) || 0);
-  const min = Math.min(...values);
-  const max = Math.max(...values);
-  const spread = Math.max(1, max - min);
-  const points = values.map((value, index) => {
-    const x = padding.left + (history.length === 1 ? 0 : index / (history.length - 1)) * (width - padding.left - padding.right);
-    const y = padding.top + (1 - (value - min) / spread) * (height - padding.top - padding.bottom);
-    return { x, y, value, capturedAt: history[index].capturedAt };
-  });
-  const path = points.map((point, index) => `${index ? "L" : "M"}${point.x.toFixed(1)},${point.y.toFixed(1)}`).join(" ");
-  const area = `${path} L${points.at(-1).x.toFixed(1)},${height - padding.bottom} L${points[0].x.toFixed(1)},${height - padding.bottom} Z`;
-  const gridLines = [0, 0.25, 0.5, 0.75, 1].map((ratio) => {
-    const y = padding.top + ratio * (height - padding.top - padding.bottom);
-    const label = metric.format(max - ratio * spread);
-    return `<line x1="${padding.left}" y1="${y}" x2="${width - padding.right}" y2="${y}"/><text x="${padding.left - 10}" y="${y + 4}" text-anchor="end">${escapeHtml(label)}</text>`;
-  }).join("");
-  const pointsMarkup = points.map((point) => `
-    <circle cx="${point.x}" cy="${point.y}" r="5"><title>${escapeHtml(metric.label)}: ${escapeHtml(metric.format(point.value))} on ${escapeHtml(formatDate(point.capturedAt))}</title></circle>
-  `).join("");
-  host.innerHTML = `
-    <svg viewBox="0 0 ${width} ${height}" role="img" aria-label="${escapeHtml(metric.label)} progress across ${history.length} snapshots">
-      <g class="chart-grid">${gridLines}</g>
-      <path class="chart-area" d="${area}"></path>
-      <path class="chart-line" d="${path}"></path>
-      <g class="chart-points">${pointsMarkup}</g>
-      <text class="chart-start" x="${padding.left}" y="${height - 12}">${escapeHtml(formatShortDate(history[0].capturedAt))}</text>
-      <text class="chart-end" x="${width - padding.right}" y="${height - 12}" text-anchor="end">${escapeHtml(formatShortDate(history.at(-1).capturedAt))}</text>
-    </svg>
-  `;
 }
 
 function renderHero(profile, character) {
@@ -484,15 +392,15 @@ function renderGearItem(item) {
 }
 
 function renderActivity(activity) {
-  document.querySelector("#activity-kills").textContent = `PvE kills: ${formatNumber(activity.pveKills)}`;
+  document.querySelector("#activity-kills").textContent = "All-time clears and matches";
   const max = Math.max(1, ...activity.breakdown.map((entry) => Number(entry.value) || 0));
   document.querySelector("#activity-bars").innerHTML = activity.breakdown.map((entry) => {
     const width = Math.max(4, Math.round(((Number(entry.value) || 0) / max) * 100));
     return `
       <div class="bar-row ${escapeHtml(entry.tone || "")}">
         <span>${escapeHtml(entry.label)}</span>
-        <progress class="bar-track" max="100" value="${width}" aria-label="${escapeHtml(entry.label)} relative activity volume"></progress>
-        <strong>${formatNumber(entry.value)}</strong>
+        <progress class="bar-track" max="100" value="${width}" aria-label="${escapeHtml(`${entry.label}: ${formatNumber(entry.value)} ${entry.unit || "activities"}`)}"></progress>
+        <strong>${formatNumber(entry.value)} <small>${escapeHtml(entry.unit || "activities")}</small></strong>
       </div>
     `;
   }).join("");
@@ -503,7 +411,7 @@ function renderActivity(activity) {
     return `
       <div class="weapon-row">
         <span>${escapeHtml(weapon.label)}</span>
-        <strong>${formatNumber(weapon.value)}</strong>
+        <strong>${formatNumber(weapon.value)} <small>kills</small></strong>
         <progress max="100" value="${width}" aria-label="${escapeHtml(weapon.label)} relative kill count"></progress>
       </div>
     `;
@@ -520,7 +428,7 @@ function renderRecent(activities) {
         <span>${escapeHtml(activity.mode)} / ${activity.period ? escapeHtml(formatDate(activity.period)) : "Unknown time"}</span>
       </div>
       <div class="recent-stats">
-        <b>${formatNumber(activity.kills)}</b>
+        <b>${formatNumber(activity.kills)} kills</b>
         <span>${activity.completed ? "Complete" : "Incomplete"}</span>
       </div>
     </article>
@@ -862,18 +770,6 @@ function formatDate(value) {
   }).format(new Date(value));
 }
 
-function formatShortDate(value) {
-  return new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" }).format(new Date(value));
-}
-
-function formatDateRange(history) {
-  return `${formatShortDate(history[0].capturedAt)}–${formatShortDate(history.at(-1).capturedAt)}`;
-}
-
-function formatCompact(value) {
-  return new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(Number(value || 0));
-}
-
 function percent(value, total) {
   if (!total) return 0;
   return Math.round((Number(value || 0) / Number(total)) * 100);
@@ -1101,6 +997,7 @@ function sumNamedEntries(profiles, field) {
     for (const item of profile.activity?.[field] || []) {
       const current = entries.get(item.label) || { label: item.label, value: 0, tone: item.tone };
       current.value += numberValue(item.value);
+      if (!current.unit && item.unit) current.unit = item.unit;
       if (!current.tone && item.tone) current.tone = item.tone;
       entries.set(item.label, current);
     }

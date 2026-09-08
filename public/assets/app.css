@@ -895,9 +895,7 @@ button:disabled {
 .gear-item,
 .recent-item,
 .collection-card,
-.exotic-meter,
-.trend-chart,
-.snapshot-row {
+.exotic-meter {
   border: 1px solid var(--line);
   border-radius: 3px;
   background: var(--surface);
@@ -1103,8 +1101,7 @@ button:disabled {
 .identity-grid,
 .activity-bars,
 .weapon-list,
-.recent-list,
-.snapshot-list {
+.recent-list {
   display: grid;
   gap: 7px;
 }
@@ -1182,9 +1179,7 @@ button:disabled {
 
 .gear-list p,
 .weapon-list p,
-.recent-list p,
-.snapshot-list > p,
-.trend-chart > p {
+.recent-list p {
   margin: 0;
   color: var(--muted);
 }
@@ -1239,7 +1234,7 @@ button:disabled {
 
 .bar-row {
   display: grid;
-  grid-template-columns: 106px minmax(80px, 1fr) 76px;
+  grid-template-columns: 112px minmax(80px, 1fr) 118px;
   gap: 10px;
   align-items: center;
   min-height: 42px;
@@ -1252,8 +1247,20 @@ button:disabled {
 }
 
 .bar-row strong {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 4px;
   color: var(--ivory);
   text-align: right;
+  white-space: nowrap;
+}
+
+.bar-row strong small {
+  color: var(--dim);
+  font-size: 0.56rem;
+  font-weight: 700;
+  text-transform: uppercase;
 }
 
 .bar-track {
@@ -1294,6 +1301,13 @@ button:disabled {
   position: relative;
   z-index: 1;
   font-size: 0.75rem;
+}
+
+.weapon-row strong small {
+  color: var(--dim);
+  font-size: 0.56rem;
+  font-weight: 700;
+  text-transform: uppercase;
 }
 
 .weapon-row span {
@@ -1381,9 +1395,11 @@ button:disabled {
 
 .exotic-ring {
   position: absolute;
+  top: 50%;
+  left: 50%;
   width: 188px;
   height: 188px;
-  transform: rotate(-90deg);
+  transform: translate(-50%, -50%) rotate(-90deg);
 }
 
 .exotic-ring circle {
@@ -1398,15 +1414,22 @@ button:disabled {
   filter: drop-shadow(0 0 8px rgba(215, 183, 101, 0.6));
 }
 
-.exotic-meter strong,
-.exotic-meter span {
-  position: relative;
+.exotic-meter-copy {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 7px;
+  text-align: center;
+  pointer-events: none;
 }
 
 .exotic-meter strong {
   font-family: "Arial Narrow", "Helvetica Neue", sans-serif;
-  font-size: 2.6rem;
+  font-size: 2.2rem;
   font-weight: 400;
+  line-height: 1;
 }
 
 .exotic-meter span {
@@ -1473,96 +1496,6 @@ button:disabled {
   color: #ffd7d3;
   background: rgba(230, 95, 88, 0.1);
   font-size: 0.76rem;
-}
-
-.progress-panel {
-  overflow: hidden;
-}
-
-.progress-panel .section-head > div:first-child {
-  min-width: 0;
-}
-
-.trend-controls {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-}
-
-.trend-controls button {
-  min-height: 32px;
-  padding: 6px 10px;
-  border-color: var(--line);
-  color: var(--muted);
-  background: rgba(255, 255, 255, 0.025);
-  font-size: 0.66rem;
-  text-transform: uppercase;
-}
-
-.trend-controls button.active {
-  border-color: var(--gold);
-  color: var(--ivory);
-  background: rgba(215, 183, 101, 0.12);
-}
-
-.trend-chart {
-  min-height: 300px;
-  overflow: hidden;
-  background:
-    linear-gradient(180deg, rgba(121, 215, 242, 0.04), transparent),
-    rgba(0, 0, 0, 0.32);
-}
-
-.trend-chart > p {
-  padding: 24px;
-}
-
-.trend-chart svg {
-  display: block;
-  width: 100%;
-  height: auto;
-  min-height: 280px;
-}
-
-.chart-grid line { stroke: rgba(243, 240, 230, 0.09); }
-.chart-grid text,
-.chart-start,
-.chart-end { fill: var(--muted); font-size: 12px; }
-.chart-area { fill: rgba(121, 215, 242, 0.08); }
-.chart-line {
-  fill: none;
-  stroke: var(--arc);
-  stroke-width: 3;
-  stroke-linecap: square;
-  stroke-linejoin: round;
-  filter: drop-shadow(0 0 7px rgba(121, 215, 242, 0.42));
-}
-.chart-points circle { fill: var(--gold-bright); stroke: #111517; stroke-width: 3; }
-
-.snapshot-row {
-  display: grid;
-  grid-template-columns: minmax(136px, 1.15fr) repeat(4, minmax(92px, 1fr));
-  gap: 10px;
-  align-items: center;
-  min-height: 56px;
-  padding: 10px 12px;
-  background: rgba(255, 255, 255, 0.025);
-}
-
-.snapshot-row time,
-.snapshot-row span {
-  color: var(--muted);
-  font-size: 0.7rem;
-}
-
-.snapshot-row span {
-  display: grid;
-  gap: 2px;
-}
-
-.snapshot-row strong {
-  color: var(--ivory);
-  font-size: 0.88rem;
 }
 
 .journey-summary {
@@ -1993,8 +1926,6 @@ button:disabled {
   .achievement-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .gear-grid,
   .character-grid { grid-template-columns: 1fr; }
-  .snapshot-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .snapshot-row time { grid-column: 1 / -1; }
   .empty-state { min-height: 650px; }
   .empty-copy { width: min(620px, 86%); }
   .empty-reticle { right: 8%; opacity: 0.62; }
@@ -2045,13 +1976,9 @@ button:disabled {
   .metric-card { min-height: 112px; padding: 13px; }
   .metric-card strong { font-size: 1.55rem; }
   .section-head { align-items: start; flex-direction: column; gap: 5px; }
-  .bar-row { grid-template-columns: 78px minmax(70px, 1fr) 60px; }
+  .bar-row { grid-template-columns: 88px minmax(70px, 1fr) 102px; }
   .recent-item { grid-template-columns: 42px minmax(0, 1fr); }
   .recent-stats { grid-column: 2; justify-items: start; }
-  .trend-controls { width: 100%; }
-  .trend-controls button { flex: 1 1 42%; }
-  .snapshot-row { grid-template-columns: 1fr; }
-  .snapshot-row time { grid-column: auto; }
   .journey-summary { grid-template-columns: 1fr; }
   .journey-event { grid-template-columns: 72px 20px minmax(0, 1fr); gap: 8px; }
   .journey-event article { padding: 14px; }

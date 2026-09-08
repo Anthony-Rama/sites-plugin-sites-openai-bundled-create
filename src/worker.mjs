@@ -641,14 +641,14 @@ function summarizeActivity(history) {
     ironBannerMatches,
     gambitMatches,
     breakdown: [
-      { label: "Raids", value: raidClears, tone: "solar" },
-      { label: "Dungeons", value: dungeonClears, tone: "void" },
-      { label: "Missions", value: storyClears, tone: "arc" },
-      { label: "Strikes", value: strikeClears, tone: "stasis" },
-      { label: "Nightfalls", value: nightfallClears, tone: "strand" },
-      { label: "Crucible", value: pvpMatches, tone: "crimson" },
-      { label: "Gambit", value: gambitMatches, tone: "gambit" },
-      { label: "Trials", value: trialsMatches, tone: "trials" }
+      { label: "Raids", value: raidClears, unit: "clears", tone: "solar" },
+      { label: "Dungeons", value: dungeonClears, unit: "clears", tone: "void" },
+      { label: "Story missions", value: storyClears, unit: "completed", tone: "arc" },
+      { label: "Strikes", value: strikeClears, unit: "clears", tone: "stasis" },
+      { label: "Nightfalls", value: nightfallClears, unit: "clears", tone: "strand" },
+      { label: "Crucible", value: pvpMatches, unit: "matches", tone: "crimson" },
+      { label: "Gambit", value: gambitMatches, unit: "matches", tone: "gambit" },
+      { label: "Trials", value: trialsMatches, unit: "matches", tone: "trials" }
     ],
     weapons: summarizeWeaponStats(allPve)
   };
@@ -1397,11 +1397,10 @@ function renderIndex(origin) {
 
       <nav class="tab-list" id="view-tabs" role="tablist" aria-label="Dashboard views" hidden>
         <button type="button" class="active" data-tab="overview" data-index="01" role="tab" aria-selected="true" aria-controls="panel-overview">Overview</button>
-        <button type="button" data-tab="progress" data-index="02" role="tab" aria-selected="false" aria-controls="panel-progress" tabindex="-1">Progress</button>
-        <button type="button" data-tab="gear" data-index="03" role="tab" aria-selected="false" aria-controls="panel-gear" tabindex="-1">Gear</button>
-        <button type="button" data-tab="activity" data-index="04" role="tab" aria-selected="false" aria-controls="panel-activity" tabindex="-1">Activity</button>
-        <button type="button" data-tab="collections" data-index="05" role="tab" aria-selected="false" aria-controls="panel-collections" tabindex="-1">Collections</button>
-        <button type="button" data-tab="journey" data-index="06" role="tab" aria-selected="false" aria-controls="panel-journey" tabindex="-1">Timeline</button>
+        <button type="button" data-tab="gear" data-index="02" role="tab" aria-selected="false" aria-controls="panel-gear" tabindex="-1">Gear</button>
+        <button type="button" data-tab="activity" data-index="03" role="tab" aria-selected="false" aria-controls="panel-activity" tabindex="-1">Activity</button>
+        <button type="button" data-tab="collections" data-index="04" role="tab" aria-selected="false" aria-controls="panel-collections" tabindex="-1">Collections</button>
+        <button type="button" data-tab="journey" data-index="05" role="tab" aria-selected="false" aria-controls="panel-journey" tabindex="-1">Timeline</button>
       </nav>
 
       <div class="mode-stack" id="mode-stack" hidden></div>
@@ -1475,26 +1474,6 @@ function renderIndex(origin) {
         </div>
       </section>
 
-      <section class="tab-panel" data-panel="progress" id="panel-progress" role="tabpanel" hidden>
-        <section class="panel-block progress-panel">
-          <div class="section-head">
-            <div>
-              <h3>Guardian progress</h3>
-              <p id="history-summary">Snapshots are recorded when public stats change</p>
-            </div>
-            <div class="trend-controls" id="trend-controls" aria-label="Progress metric"></div>
-          </div>
-          <div class="trend-chart" id="trend-chart"></div>
-        </section>
-        <section class="panel-block">
-          <div class="section-head">
-            <h3>Snapshot history</h3>
-            <p id="storage-status">Local SQLite / hosted D1</p>
-          </div>
-          <div class="snapshot-list" id="snapshot-list"></div>
-        </section>
-      </section>
-
       <section class="tab-panel" data-panel="gear" id="panel-gear" role="tabpanel" hidden>
         <div class="section-head">
           <h3>Equipped loadouts</h3>
@@ -1508,7 +1487,7 @@ function renderIndex(origin) {
           <section class="panel-block">
             <div class="section-head">
               <h3>Activity matrix</h3>
-              <p id="activity-kills">PvE kills</p>
+              <p id="activity-kills">All-time clears and matches</p>
             </div>
             <div class="activity-bars" id="activity-bars"></div>
           </section>
@@ -1541,8 +1520,10 @@ function renderIndex(origin) {
                 <circle class="exotic-ring-track" cx="60" cy="60" r="51"></circle>
                 <circle class="exotic-ring-value" id="exotic-ring-value" cx="60" cy="60" r="51"></circle>
               </svg>
-              <strong id="exotic-count">Unavailable</strong>
-              <span id="exotic-status">Not loaded</span>
+              <div class="exotic-meter-copy">
+                <strong id="exotic-count">Unavailable</strong>
+                <span id="exotic-status">Not loaded</span>
+              </div>
             </div>
           </section>
           <section class="panel-block">
