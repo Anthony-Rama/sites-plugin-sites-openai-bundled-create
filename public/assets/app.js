@@ -422,7 +422,7 @@ function buildRankedActivityRows(breakdown = []) {
   return ranked.map(({ originalIndex, ...entry }, index) => ({
     ...entry,
     rank: index + 1,
-    progress: entry.value > 0 ? Math.max(4, Math.round((entry.value / max) * 100)) : null
+    progress: entry.value > 0 ? Math.max(1, Math.round((entry.value / max) * 100)) : null
   }));
 }
 

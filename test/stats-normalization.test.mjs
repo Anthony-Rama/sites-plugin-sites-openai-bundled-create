@@ -322,16 +322,21 @@ test("collection card denominators identify combined profile scope", () => {
 
 test("activity matrix ranks by count and gives zero values no progress bar", () => {
   const rows = buildRankedActivityRows([
+    { label: "Dungeons", value: 37, unit: "clears" },
+    { label: "Nightfalls", value: 15, unit: "clears" },
     { label: "Raids", value: 12, unit: "clears" },
     { label: "Trials", value: 0, unit: "matches" },
-    { label: "Strikes", value: 40, unit: "clears" }
+    { label: "Strikes", value: 1_174, unit: "clears" }
   ]);
 
   assert.deepEqual(rows.map((row) => [row.rank, row.label, row.progress]), [
     [1, "Strikes", 100],
-    [2, "Raids", 30],
-    [3, "Trials", null]
+    [2, "Dungeons", 3],
+    [3, "Nightfalls", 1],
+    [4, "Raids", 1],
+    [5, "Trials", null]
   ]);
+  assert.ok(rows[1].progress > rows[2].progress);
 });
 
 test("cross-save profiles with the same character set are not double counted", () => {
