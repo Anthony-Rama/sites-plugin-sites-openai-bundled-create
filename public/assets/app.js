@@ -234,7 +234,6 @@ function renderProfile(profile) {
   renderGear(profile.characters);
   renderActivity(profile.activity);
   renderRecent(profile.recentActivities || []);
-  renderExotics(profile.exotics);
   renderCollections(profile);
   renderJourney(profile, journeyForActiveScope());
   renderWarnings(profile.warnings || []);
@@ -392,18 +391,14 @@ function renderGearItem(item) {
 }
 
 function renderActivity(activity) {
-  document.querySelector("#activity-kills").textContent = "All-time clears and matches";
-  const max = Math.max(1, ...activity.breakdown.map((entry) => Number(entry.value) || 0));
-  document.querySelector("#activity-bars").innerHTML = activity.breakdown.map((entry) => {
-    const width = Math.max(4, Math.round(((Number(entry.value) || 0) / max) * 100));
-    return `
-      <div class="bar-row ${escapeHtml(entry.tone || "")}">
-        <span>${escapeHtml(entry.label)}</span>
-        <progress class="bar-track" max="100" value="${width}" aria-label="${escapeHtml(`${entry.label}: ${formatNumber(entry.value)} ${entry.unit || "activities"}`)}"></progress>
-        <strong>${formatNumber(entry.value)} <small>${escapeHtml(entry.unit || "activities")}</small></strong>
-      </div>
-    `;
-  }).join("");
+  document.querySelector("#activity-kills").textContent = "Ranked by all-time activity count";
+  document.querySelector("#activity-bars").innerHTML = buildRankedActivityRows(activity.breakdown).map((entry) => `
+    <div class="bar-row ${escapeHtml(entry.tone || "")} ${entry.progress == null ? "is-zero" : ""}">
+      <span class="bar-label"><b>${String(entry.rank).padStart(2, "0")}</b>${escapeHtml(entry.label)}</span>
+      ${entry.progress == null ? "" : `<progress class="bar-track" max="100" value="${entry.progress}" aria-label="${escapeHtml(`${entry.label}: ${formatNumber(entry.value)} ${entry.unit || "activities"}`)}"></progress>`}
+      <strong>${formatNumber(entry.value)} <small>${escapeHtml(entry.unit || "activities")}</small></strong>
+    </div>
+  `).join("");
 
   const weaponMax = Math.max(1, ...activity.weapons.map((entry) => Number(entry.value) || 0));
   document.querySelector("#weapon-list").innerHTML = activity.weapons.map((weapon) => {
@@ -416,6 +411,19 @@ function renderActivity(activity) {
       </div>
     `;
   }).join("") || "<p>No weapon stat breakdown available.</p>";
+}
+
+function buildRankedActivityRows(breakdown = []) {
+  const ranked = breakdown
+    .map((entry, originalIndex) => ({ ...entry, value: numberValue(entry.value), originalIndex }))
+    .sort((left, right) => right.value - left.value || left.originalIndex - right.originalIndex);
+  const max = Math.max(1, ...ranked.map((entry) => entry.value));
+
+  return ranked.map(({ originalIndex, ...entry }, index) => ({
+    ...entry,
+    rank: index + 1,
+    progress: entry.value > 0 ? Math.max(4, Math.round((entry.value / max) * 100)) : null
+  }));
 }
 
 function renderRecent(activities) {
@@ -433,22 +441,6 @@ function renderRecent(activities) {
       </div>
     </article>
   `).join("") || "<p>No recent public activities found.</p>";
-}
-
-function renderExotics(exotics) {
-  const count = document.querySelector("#exotic-count");
-  const status = document.querySelector("#exotic-status");
-  const detail = document.querySelector("#exotic-detail");
-  const isAvailable = exotics?.status === "ready" && Number.isFinite(Number(exotics?.acquired));
-  count.textContent = isAvailable ? formatNumber(exotics.acquired) : "Unavailable";
-  status.textContent = isAvailable ? `${exotics.percent || 0}% unlocked` : "Not available";
-  detail.textContent = exotics?.detail || "Manifest lookup unavailable";
-  const percentComplete = Math.max(0, Math.min(100, exotics?.percent || 0));
-  const circumference = 2 * Math.PI * 51;
-  document.querySelector("#exotic-ring-value").setAttribute(
-    "stroke-dasharray",
-    `${(circumference * percentComplete / 100).toFixed(2)} ${circumference.toFixed(2)}`
-  );
 }
 
 function buildCollectionCards(profile) {
@@ -487,8 +479,6 @@ function buildCollectionCards(profile) {
 
   return [
     exoticCard,
-    ratioCard("Collection items acquired", profile.collections.acquired, profile.collections.visible, "collection items"),
-    ratioCard("Craftable patterns unlocked", profile.craftables.unlocked, profile.craftables.visible, "weapon patterns"),
     ratioCard("Triumph records completed", profile.records.completed, profile.records.visible, "Triumph records"),
     {
       label: "Triumph score",
@@ -505,8 +495,33 @@ function buildCollectionCards(profile) {
   ];
 }
 
+function buildCollectionOverview(profile) {
+  const profileCount = numberValue(profile.scope?.profileCount);
+  const scopeSuffix = profile.scope?.type === "overall" && profileCount > 1
+    ? ` across ${formatNumber(profileCount)} profiles`
+    : "";
+  const acquired = numberValue(profile.collections.acquired);
+  const visible = numberValue(profile.collections.visible);
+
+  return {
+    display: formatNumber(acquired),
+    detail: visible > 0
+      ? `of ${formatNumber(visible)} visible collection items${scopeSuffix}`
+      : "Public collection total unavailable",
+    percent: visible > 0 ? percent(acquired, visible) : 0
+  };
+}
+
 function renderCollections(profile) {
-  document.querySelector("#collection-subtitle").textContent = "Exact public totals for this scope";
+  const overview = buildCollectionOverview(profile);
+  document.querySelector("#collection-subtitle").textContent = overview.detail;
+  document.querySelector("#collection-count").textContent = overview.display;
+  document.querySelector("#collection-status").textContent = `${overview.percent}% acquired`;
+  const circumference = 2 * Math.PI * 51;
+  document.querySelector("#collection-ring-value").setAttribute(
+    "stroke-dasharray",
+    `${(circumference * overview.percent / 100).toFixed(2)} ${circumference.toFixed(2)}`
+  );
   document.querySelector("#collection-grid").innerHTML = buildCollectionCards(profile).map((item) => `
     <article class="collection-card" aria-label="${escapeHtml(`${item.label}: ${item.display}. ${item.detail}`)}">
       <span>${escapeHtml(item.label)}</span>
@@ -1097,7 +1112,9 @@ function escapeHtml(value) {
 export {
   aggregateProfiles,
   buildCollectionCards,
+  buildCollectionOverview,
   buildJourneyEvents,
+  buildRankedActivityRows,
   deduplicateCrossSaveProfiles,
   deriveCareerMilestones,
   platformOptions,

@@ -895,7 +895,7 @@ button:disabled {
 .gear-item,
 .recent-item,
 .collection-card,
-.exotic-meter {
+.collection-meter {
   border: 1px solid var(--line);
   border-radius: 3px;
   background: var(--surface);
@@ -961,7 +961,6 @@ button:disabled {
 }
 
 .overview-grid,
-.collection-layout,
 .activity-layout {
   display: grid;
   grid-template-columns: minmax(0, 1.45fr) minmax(300px, 0.72fr);
@@ -1240,10 +1239,25 @@ button:disabled {
   min-height: 42px;
 }
 
-.bar-row span,
-.bar-row strong {
+.bar-row > span,
+.bar-row > strong {
   color: var(--muted);
   font-size: 0.72rem;
+}
+
+.bar-label {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+
+.bar-label b {
+  width: 20px;
+  flex: 0 0 auto;
+  color: var(--gold-bright);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.6rem;
+  font-weight: 700;
 }
 
 .bar-row strong {
@@ -1261,6 +1275,15 @@ button:disabled {
   font-size: 0.56rem;
   font-weight: 700;
   text-transform: uppercase;
+}
+
+.bar-row.is-zero > strong {
+  grid-column: 3;
+}
+
+.bar-row.is-zero .bar-label,
+.bar-row.is-zero > strong {
+  color: var(--dim);
 }
 
 .bar-track {
@@ -1352,14 +1375,16 @@ button:disabled {
   font-size: 0.62rem;
 }
 
-.exotic-section {
+.collection-overview {
   display: grid;
+  grid-template-columns: minmax(300px, 0.78fr) minmax(0, 1.4fr);
+  gap: 20px;
 }
 
-.exotic-meter {
+.collection-meter {
   position: relative;
   display: grid;
-  min-height: 250px;
+  min-height: 292px;
   overflow: hidden;
   align-content: center;
   justify-items: center;
@@ -1370,8 +1395,8 @@ button:disabled {
     var(--surface);
 }
 
-.exotic-meter::before,
-.exotic-meter::after {
+.collection-meter::before,
+.collection-meter::after {
   position: absolute;
   width: 44px;
   height: 44px;
@@ -1379,21 +1404,21 @@ button:disabled {
   content: "";
 }
 
-.exotic-meter::before {
+.collection-meter::before {
   top: 10px;
   left: 10px;
   border-top: 1px solid;
   border-left: 1px solid;
 }
 
-.exotic-meter::after {
+.collection-meter::after {
   right: 10px;
   bottom: 10px;
   border-right: 1px solid;
   border-bottom: 1px solid;
 }
 
-.exotic-ring {
+.collection-ring {
   position: absolute;
   top: 50%;
   left: 50%;
@@ -1402,19 +1427,19 @@ button:disabled {
   transform: translate(-50%, -50%) rotate(-90deg);
 }
 
-.exotic-ring circle {
+.collection-ring circle {
   fill: none;
   stroke-width: 6;
 }
 
-.exotic-ring-track { stroke: rgba(255, 255, 255, 0.07); }
-.exotic-ring-value {
+.collection-ring-track { stroke: rgba(255, 255, 255, 0.07); }
+.collection-ring-value {
   stroke: var(--gold-bright);
   stroke-linecap: square;
   filter: drop-shadow(0 0 8px rgba(215, 183, 101, 0.6));
 }
 
-.exotic-meter-copy {
+.collection-meter-copy {
   position: absolute;
   inset: 0;
   display: grid;
@@ -1425,14 +1450,15 @@ button:disabled {
   pointer-events: none;
 }
 
-.exotic-meter strong {
+.collection-meter strong {
   font-family: "Arial Narrow", "Helvetica Neue", sans-serif;
   font-size: 2.2rem;
   font-weight: 400;
   line-height: 1;
 }
 
-.exotic-meter span {
+.collection-meter span,
+.collection-meter small {
   color: var(--gold-bright);
   font-size: 0.72rem;
   font-weight: 800;
@@ -1448,7 +1474,7 @@ button:disabled {
 .collection-card {
   position: relative;
   display: grid;
-  min-height: 120px;
+  min-height: 142px;
   overflow: hidden;
   padding: 14px;
   align-content: space-between;
@@ -1926,7 +1952,7 @@ button:disabled {
   .platform-filter { justify-content: flex-start; }
   .overview-grid,
   .activity-layout,
-  .collection-layout,
+  .collection-overview,
   .journey-layout { grid-template-columns: 1fr; }
   .journey-legacy { position: static; }
   .achievement-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }

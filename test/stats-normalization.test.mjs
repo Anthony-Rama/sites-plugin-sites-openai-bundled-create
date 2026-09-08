@@ -13,7 +13,9 @@ import {
 import {
   aggregateProfiles,
   buildCollectionCards,
+  buildCollectionOverview,
   buildJourneyEvents,
+  buildRankedActivityRows,
   deduplicateCrossSaveProfiles,
   deriveCareerMilestones,
   platformOptions,
@@ -290,12 +292,21 @@ test("collection cards expose exact, user-facing totals", () => {
 
   assert.deepEqual(cards.map((card) => [card.label, card.display, card.detail]), [
     ["Exotic items acquired", "2", "of 4 visible Exotic collection entries"],
-    ["Collection items acquired", "20", "of 40 visible collection items"],
-    ["Craftable patterns unlocked", "2", "of 4 visible weapon patterns"],
     ["Triumph records completed", "6", "of 10 visible Triumph records"],
     ["Triumph score", "100", "All-time score for this scope"],
     ["Commendation score", "50", "Current score for this scope"]
   ]);
+});
+
+test("collection overview tracks acquired items without duplicating Exotics", () => {
+  const guardian = profile({ type: 3, id: "100", platform: "Steam", characterId: "a", minutes: 60, raids: 4, pvpKills: 20, pvpDeaths: 10 });
+
+  assert.deepEqual(buildCollectionOverview(guardian), {
+    display: "20",
+    detail: "of 40 visible collection items",
+    percent: 50
+  });
+  assert.equal(buildCollectionCards(guardian).filter((card) => card.label === "Exotic items acquired").length, 1);
 });
 
 test("collection card denominators identify combined profile scope", () => {
@@ -309,17 +320,18 @@ test("collection card denominators identify combined profile scope", () => {
   );
 });
 
-test("collection cards do not present missing craftable totals as zero progress", () => {
-  const guardian = profile({ type: 3, id: "100", platform: "Steam", characterId: "a", minutes: 60, raids: 4, pvpKills: 20, pvpDeaths: 10 });
-  guardian.craftables = { visible: 0, unlocked: 0 };
+test("activity matrix ranks by count and gives zero values no progress bar", () => {
+  const rows = buildRankedActivityRows([
+    { label: "Raids", value: 12, unit: "clears" },
+    { label: "Trials", value: 0, unit: "matches" },
+    { label: "Strikes", value: 40, unit: "clears" }
+  ]);
 
-  const craftables = buildCollectionCards(guardian).find((card) => card.label === "Craftable patterns unlocked");
-  assert.deepEqual(craftables, {
-    label: "Craftable patterns unlocked",
-    display: "Unavailable",
-    detail: "No public weapon patterns total",
-    percent: null
-  });
+  assert.deepEqual(rows.map((row) => [row.rank, row.label, row.progress]), [
+    [1, "Strikes", 100],
+    [2, "Raids", 30],
+    [3, "Trials", null]
+  ]);
 });
 
 test("cross-save profiles with the same character set are not double counted", () => {

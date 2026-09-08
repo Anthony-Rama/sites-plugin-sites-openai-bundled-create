@@ -1509,31 +1509,26 @@ function renderIndex(origin) {
       </section>
 
       <section class="tab-panel" data-panel="collections" id="panel-collections" role="tabpanel" hidden>
-        <div class="collection-layout">
-          <section class="panel-block exotic-section">
-            <div class="section-head">
-              <h3>Exotics</h3>
-              <p id="exotic-detail">Public collection state</p>
-            </div>
-            <div class="exotic-meter">
-              <svg class="exotic-ring" viewBox="0 0 120 120" aria-hidden="true">
-                <circle class="exotic-ring-track" cx="60" cy="60" r="51"></circle>
-                <circle class="exotic-ring-value" id="exotic-ring-value" cx="60" cy="60" r="51"></circle>
+        <section class="panel-block collection-console">
+          <div class="section-head">
+            <h3>Collection progress</h3>
+            <p id="collection-subtitle">Public profile state</p>
+          </div>
+          <div class="collection-overview">
+            <div class="collection-meter">
+              <svg class="collection-ring" viewBox="0 0 120 120" aria-hidden="true">
+                <circle class="collection-ring-track" cx="60" cy="60" r="51"></circle>
+                <circle class="collection-ring-value" id="collection-ring-value" cx="60" cy="60" r="51"></circle>
               </svg>
-              <div class="exotic-meter-copy">
-                <strong id="exotic-count">Unavailable</strong>
-                <span id="exotic-status">Not loaded</span>
+              <div class="collection-meter-copy">
+                <span>Items acquired</span>
+                <strong id="collection-count">Unavailable</strong>
+                <small id="collection-status">Not loaded</small>
               </div>
             </div>
-          </section>
-          <section class="panel-block">
-            <div class="section-head">
-              <h3>Collections and records</h3>
-              <p id="collection-subtitle">Public profile state</p>
-            </div>
             <div class="collection-grid" id="collection-grid"></div>
-          </section>
-        </div>
+          </div>
+        </section>
       </section>
 
       <section class="tab-panel" data-panel="journey" id="panel-journey" role="tabpanel" hidden>
