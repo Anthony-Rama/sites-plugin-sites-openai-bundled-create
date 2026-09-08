@@ -12,6 +12,7 @@ import {
 } from "../src/worker.mjs";
 import {
   aggregateProfiles,
+  buildCollectionCards,
   buildJourneyEvents,
   deduplicateCrossSaveProfiles,
   deriveCareerMilestones,
@@ -281,6 +282,44 @@ test("overall view sums distinct profiles and derives combined PvP K/D", () => {
 test("large playtime totals use full hours instead of compact notation", () => {
   const guardian = profile({ type: 1, id: "100", platform: "Xbox", characterId: "a", minutes: 84_685, raids: 4, pvpKills: 20, pvpDeaths: 10 });
   assert.equal(aggregateProfiles([guardian]).totals.timePlayedLabel, "1,411 hours");
+});
+
+test("collection cards expose exact, user-facing totals", () => {
+  const guardian = profile({ type: 3, id: "100", platform: "Steam", characterId: "a", minutes: 60, raids: 4, pvpKills: 20, pvpDeaths: 10 });
+  const cards = buildCollectionCards(guardian);
+
+  assert.deepEqual(cards.map((card) => [card.label, card.display, card.detail]), [
+    ["Exotic items acquired", "2", "of 4 visible Exotic collection entries"],
+    ["Collection items acquired", "20", "of 40 visible collection items"],
+    ["Craftable patterns unlocked", "2", "of 4 visible weapon patterns"],
+    ["Triumph records completed", "6", "of 10 visible Triumph records"],
+    ["Triumph score", "100", "All-time score for this scope"],
+    ["Commendation score", "50", "Current score for this scope"]
+  ]);
+});
+
+test("collection card denominators identify combined profile scope", () => {
+  const steam = profile({ type: 3, id: "100", platform: "Steam", characterId: "a", minutes: 60, raids: 4, pvpKills: 20, pvpDeaths: 10 });
+  const epic = profile({ type: 6, id: "200", platform: "Epic", characterId: "b", minutes: 120, raids: 6, pvpKills: 15, pvpDeaths: 10 });
+  const overall = aggregateProfiles([steam, epic]);
+
+  assert.equal(
+    buildCollectionCards(overall)[0].detail,
+    "of 8 visible Exotic collection entries across 2 profiles"
+  );
+});
+
+test("collection cards do not present missing craftable totals as zero progress", () => {
+  const guardian = profile({ type: 3, id: "100", platform: "Steam", characterId: "a", minutes: 60, raids: 4, pvpKills: 20, pvpDeaths: 10 });
+  guardian.craftables = { visible: 0, unlocked: 0 };
+
+  const craftables = buildCollectionCards(guardian).find((card) => card.label === "Craftable patterns unlocked");
+  assert.deepEqual(craftables, {
+    label: "Craftable patterns unlocked",
+    display: "Unavailable",
+    detail: "No public weapon patterns total",
+    percent: null
+  });
 });
 
 test("cross-save profiles with the same character set are not double counted", () => {

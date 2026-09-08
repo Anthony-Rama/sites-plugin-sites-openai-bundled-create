@@ -1454,12 +1454,18 @@ button:disabled {
   align-content: space-between;
 }
 
-.collection-card span,
-.collection-card small {
+.collection-card > span {
   color: var(--dim);
   font-size: 0.64rem;
   font-weight: 800;
   text-transform: uppercase;
+}
+
+.collection-card small {
+  color: var(--dim);
+  font-size: 0.68rem;
+  font-weight: 600;
+  line-height: 1.35;
 }
 
 .collection-card strong {

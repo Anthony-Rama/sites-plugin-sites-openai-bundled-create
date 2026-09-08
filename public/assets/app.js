@@ -439,8 +439,9 @@ function renderExotics(exotics) {
   const count = document.querySelector("#exotic-count");
   const status = document.querySelector("#exotic-status");
   const detail = document.querySelector("#exotic-detail");
-  count.textContent = exotics?.label || "Unavailable";
-  status.textContent = exotics?.status === "ready" ? `${exotics.percent || 0}% unlocked` : "Not available";
+  const isAvailable = exotics?.status === "ready" && Number.isFinite(Number(exotics?.acquired));
+  count.textContent = isAvailable ? formatNumber(exotics.acquired) : "Unavailable";
+  status.textContent = isAvailable ? `${exotics.percent || 0}% unlocked` : "Not available";
   detail.textContent = exotics?.detail || "Manifest lookup unavailable";
   const percentComplete = Math.max(0, Math.min(100, exotics?.percent || 0));
   const circumference = 2 * Math.PI * 51;
@@ -450,22 +451,68 @@ function renderExotics(exotics) {
   );
 }
 
-function renderCollections(profile) {
-  document.querySelector("#collection-subtitle").textContent = `${profile.totals.collectionPercent || 0}% collection / ${profile.totals.recordPercent || 0}% records`;
-  const items = [
-    ["Collections", profile.collections.acquired, profile.collections.visible, profile.collections.percent],
-    ["Records", profile.records.completed, profile.records.visible, profile.records.percent],
-    ["Craftables", profile.craftables.unlocked, profile.craftables.visible, profile.craftables.percent],
-    ["Metrics", profile.metrics.visible, profile.metrics.tracked, percent(profile.metrics.visible, profile.metrics.tracked)],
-    ["Commendations", profile.commendations.totalScore, "score", null],
-    ["Redeemed records", profile.records.redeemed, profile.records.visible, percent(profile.records.redeemed, profile.records.visible)]
+function buildCollectionCards(profile) {
+  const profileCount = numberValue(profile.scope?.profileCount);
+  const scopeSuffix = profile.scope?.type === "overall" && profileCount > 1
+    ? ` across ${formatNumber(profileCount)} profiles`
+    : "";
+  const ratioCard = (label, value, total, noun) => {
+    const visibleTotal = numberValue(total);
+    if (visibleTotal <= 0) {
+      return {
+        label,
+        display: "Unavailable",
+        detail: `No public ${noun} total`,
+        percent: null
+      };
+    }
+
+    const acquired = numberValue(value);
+    return {
+      label,
+      display: formatNumber(acquired),
+      detail: `of ${formatNumber(visibleTotal)} visible ${noun}${scopeSuffix}`,
+      percent: percent(acquired, visibleTotal)
+    };
+  };
+
+  const exoticCard = profile.exotics?.status === "ready"
+    ? ratioCard("Exotic items acquired", profile.exotics.acquired, profile.exotics.total, "Exotic collection entries")
+    : {
+        label: "Exotic items acquired",
+        display: "Unavailable",
+        detail: "Manifest collection data unavailable",
+        percent: null
+      };
+
+  return [
+    exoticCard,
+    ratioCard("Collection items acquired", profile.collections.acquired, profile.collections.visible, "collection items"),
+    ratioCard("Craftable patterns unlocked", profile.craftables.unlocked, profile.craftables.visible, "weapon patterns"),
+    ratioCard("Triumph records completed", profile.records.completed, profile.records.visible, "Triumph records"),
+    {
+      label: "Triumph score",
+      display: formatNumber(numberValue(profile.totals.triumphScore)),
+      detail: "All-time score for this scope",
+      percent: null
+    },
+    {
+      label: "Commendation score",
+      display: formatNumber(numberValue(profile.commendations.totalScore)),
+      detail: "Current score for this scope",
+      percent: null
+    }
   ];
-  document.querySelector("#collection-grid").innerHTML = items.map(([label, value, total, pct]) => `
-    <article class="collection-card">
-      <span>${escapeHtml(label)}</span>
-      <strong>${escapeHtml(formatNumber(value))}${typeof total === "number" ? `/${escapeHtml(formatNumber(total))}` : ""}</strong>
-      <small>${pct == null ? escapeHtml(String(total)) : `${pct}%`}</small>
-      <progress max="100" value="${pct == null ? 100 : Math.max(0, Math.min(100, pct))}" aria-label="${escapeHtml(label)} completion"></progress>
+}
+
+function renderCollections(profile) {
+  document.querySelector("#collection-subtitle").textContent = "Exact public totals for this scope";
+  document.querySelector("#collection-grid").innerHTML = buildCollectionCards(profile).map((item) => `
+    <article class="collection-card" aria-label="${escapeHtml(`${item.label}: ${item.display}. ${item.detail}`)}">
+      <span>${escapeHtml(item.label)}</span>
+      <strong>${escapeHtml(item.display)}</strong>
+      <small>${escapeHtml(item.detail)}</small>
+      ${item.percent == null ? "" : `<progress max="100" value="${Math.max(0, Math.min(100, item.percent))}" aria-label="${escapeHtml(item.label)} completion"></progress>`}
     </article>
   `).join("");
 }
@@ -1049,6 +1096,7 @@ function escapeHtml(value) {
 
 export {
   aggregateProfiles,
+  buildCollectionCards,
   buildJourneyEvents,
   deduplicateCrossSaveProfiles,
   deriveCareerMilestones,
