@@ -198,12 +198,12 @@ test("journey timeline combines verified endpoints with every release era", () =
   assert.equal(events.find((event) => event.title === "Shadowkeep").participation, "played");
   assert.equal(events.find((event) => event.title === "The Final Shape").participation, "not-found");
   assert.deepEqual(deriveCareerMilestones(guardian).map((item) => item.title), [
-    "50 raid clears",
-    "25 dungeon clears",
-    "100,000 PvE kills",
-    "1,000 matches",
-    "10,000 Triumph score",
-    "100 Exotics acquired"
+    "55 raid clears",
+    "28 dungeon clears",
+    "125,000 PvE kills",
+    "1,200 matches",
+    "12,000 Triumph score",
+    "125 Exotics acquired"
   ]);
 });
 

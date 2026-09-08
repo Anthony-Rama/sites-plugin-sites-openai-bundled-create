@@ -744,30 +744,28 @@ function renderJourney(profile, journey) {
     <article class="achievement-card">
       <span>Live record</span>
       <strong>Record in progress</strong>
-      <small>Major milestones appear as public totals cross career thresholds.</small>
+      <small>Career totals appear when public stats are available.</small>
     </article>
   `;
 }
 
 function deriveCareerMilestones(profile) {
   const rules = [
-    { category: "Raids", value: numberValue(profile.activity?.raidClears), thresholds: [1, 10, 50, 100], unit: "raid clears", tone: "solar" },
-    { category: "Dungeons", value: numberValue(profile.activity?.dungeons), thresholds: [1, 10, 25, 50], unit: "dungeon clears", tone: "arc" },
-    { category: "Vanguard", value: numberValue(profile.activity?.pveKills), thresholds: [10_000, 100_000, 500_000, 1_000_000], unit: "PvE kills", tone: "strand" },
-    { category: "Crucible", value: numberValue(profile.activity?.pvpMatches), thresholds: [100, 500, 1_000, 5_000], unit: "matches", tone: "crimson" },
-    { category: "Triumphs", value: numberValue(profile.totals?.triumphScore), thresholds: [5_000, 10_000, 25_000, 50_000], unit: "Triumph score", tone: "gold" },
-    { category: "Exotics", value: numberValue(profile.exotics?.acquired), thresholds: [25, 50, 100, 200], unit: "Exotics acquired", tone: "void" }
+    { category: "Raids", value: numberValue(profile.activity?.raidClears), unit: "raid clears", tone: "solar" },
+    { category: "Dungeons", value: numberValue(profile.activity?.dungeons), unit: "dungeon clears", tone: "arc" },
+    { category: "Vanguard", value: numberValue(profile.activity?.pveKills), unit: "PvE kills", tone: "strand" },
+    { category: "Crucible", value: numberValue(profile.activity?.pvpMatches), unit: "matches", tone: "crimson" },
+    { category: "Triumphs", value: numberValue(profile.totals?.triumphScore), unit: "Triumph score", tone: "gold" },
+    { category: "Exotics", value: numberValue(profile.exotics?.acquired), unit: "Exotics acquired", tone: "void" }
   ];
-  return rules.map((rule) => {
-    const threshold = rule.thresholds.filter((value) => rule.value >= value).at(-1);
-    if (!threshold) return null;
-    return {
+  return rules
+    .filter((rule) => rule.value > 0)
+    .map((rule) => ({
       category: rule.category,
-      title: `${formatNumber(threshold)} ${rule.unit}`,
-      detail: `${formatNumber(rule.value)} current total`,
+      title: `${formatNumber(rule.value)} ${rule.unit}`,
+      detail: "Live all-time total",
       tone: rule.tone
-    };
-  }).filter(Boolean);
+    }));
 }
 
 function formatTimelineDate(value, exact = false) {

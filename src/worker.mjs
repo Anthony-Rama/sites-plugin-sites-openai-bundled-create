@@ -1417,7 +1417,7 @@ function renderIndex(origin) {
         </div>
         <div class="empty-copy">
           <p class="eyebrow">The Director is listening</p>
-          <h2>Eyes up,<br>Guardian.</h2>
+          <h2>Eyes up<br>Guardian.</h2>
           <p>Resolve a Bungie identity and open a unified record of combat, progression, gear, collections, and linked worlds.</p>
           <div class="empty-tags" aria-label="Available intelligence">
             <span>Combat record</span>
