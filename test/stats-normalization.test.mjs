@@ -29,6 +29,22 @@ test("responses include correlation and timing headers", async () => {
   assert.match(response.headers.get("server-timing"), /^app;dur=\d+$/);
 });
 
+test("public crawler routes advertise the canonical site URL", async () => {
+  const robots = await worker.fetch(new Request("https://example.test/robots.txt"), {}, {});
+  const sitemap = await worker.fetch(new Request("https://example.test/sitemap.xml"), {}, {});
+  const homepage = await worker.fetch(new Request("https://example.test/"), {}, {});
+
+  assert.equal(robots.status, 200);
+  assert.match(robots.headers.get("content-type"), /^text\/plain/);
+  assert.match(await robots.text(), /Sitemap: https:\/\/example\.test\/sitemap\.xml/);
+  assert.equal(sitemap.status, 200);
+  assert.match(sitemap.headers.get("content-type"), /^application\/xml/);
+  assert.match(await sitemap.text(), /<loc>https:\/\/example\.test\/<\/loc>/);
+  const html = await homepage.text();
+  assert.match(html, /<meta name="robots" content="index, follow, max-image-preview:large">/);
+  assert.match(html, /<link rel="canonical" href="https:\/\/example\.test\/">/);
+});
+
 function stat(value) {
   return { basic: { value } };
 }

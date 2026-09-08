@@ -91,6 +91,12 @@ export default {
     const requestId = crypto.randomUUID();
     const respond = (response) => operationalResponse(response, requestId, startedAt);
     try {
+      if (request.method === "GET" && url.pathname === "/robots.txt") {
+        return respond(crawlerResponse(renderRobots(url.origin), "text/plain; charset=utf-8"));
+      }
+      if (request.method === "GET" && url.pathname === "/sitemap.xml") {
+        return respond(crawlerResponse(renderSitemap(url.origin), "application/xml; charset=utf-8"));
+      }
       if (request.method === "GET" && url.pathname === "/") {
         return respond(htmlResponse(renderIndex(url.origin)));
       }
@@ -1289,6 +1295,16 @@ function htmlResponse(body) {
   });
 }
 
+function crawlerResponse(body, contentType) {
+  return new Response(body, {
+    headers: {
+      ...securityHeaders(),
+      "content-type": contentType,
+      "cache-control": "public, max-age=3600"
+    }
+  });
+}
+
 function jsonResponse(body, status = 200, extraHeaders = {}) {
   return new Response(JSON.stringify(body), {
     status,
@@ -1350,8 +1366,25 @@ function enforceRateLimit(request, now = Date.now(), cost = 1) {
   }
 }
 
+function renderRobots(origin) {
+  return `User-agent: *\nAllow: /\nSitemap: ${origin}/sitemap.xml\n`;
+}
+
+function renderSitemap(origin) {
+  const siteUrl = `${escapeHtmlAttribute(origin)}/`;
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>${siteUrl}</loc>
+    <changefreq>weekly</changefreq>
+    <priority>1.0</priority>
+  </url>
+</urlset>\n`;
+}
+
 function renderIndex(origin) {
   const socialImageUrl = `${escapeHtmlAttribute(origin)}/og.png`;
+  const canonicalUrl = `${escapeHtmlAttribute(origin)}/`;
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -1359,9 +1392,12 @@ function renderIndex(origin) {
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Guardian Field Ledger</title>
   <meta name="description" content="Destiny 2 character, activity, collection, clan, and gear intelligence across linked platforms.">
+  <meta name="robots" content="index, follow, max-image-preview:large">
+  <link rel="canonical" href="${canonicalUrl}">
   <meta property="og:type" content="website">
   <meta property="og:title" content="Guardian Field Ledger">
   <meta property="og:description" content="A secure, full-stack Destiny 2 player intelligence dashboard.">
+  <meta property="og:url" content="${canonicalUrl}">
   <meta property="og:image" content="${socialImageUrl}">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Guardian Field Ledger">
