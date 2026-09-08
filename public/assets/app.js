@@ -574,7 +574,11 @@ function journeySources() {
     if (!membershipId || Number(membershipType) <= 0) continue;
     sources.set(`${Number(membershipType)}:${String(membershipId)}`, {
       membershipType: Number(membershipType),
-      membershipId: String(membershipId)
+      membershipId: String(membershipId),
+      characters: (profile.characters || []).map((character) => ({
+        id: String(character.id),
+        className: character.className || "Unknown"
+      }))
     });
   }
   return [...sources.values()];
@@ -619,12 +623,22 @@ function combineJourneys(journeys) {
   const characterStarts = journeys.flatMap((journey) => journey?.characterStarts || [])
     .sort((a, b) => dateValue(a.period) - dateValue(b.period));
   const latestDates = journeys.map((journey) => journey?.latest?.period).filter(Boolean).sort((a, b) => dateValue(a) - dateValue(b));
+  const eraEvidence = new Map();
+  for (const era of journeys.flatMap((journey) => journey?.eras || [])) {
+    const current = eraEvidence.get(era.date);
+    if (!current || (!current.played && era.played)) {
+      eraEvidence.set(era.date, { ...era });
+    } else if (current.played && era.played && dateValue(era.samplePeriod) < dateValue(current.samplePeriod)) {
+      current.samplePeriod = era.samplePeriod;
+    }
+  }
   return {
     start: characterStarts[0] || null,
     latest: latestDates.length ? { period: latestDates.at(-1), label: "Latest recorded activity" } : null,
     characterStarts,
+    eras: [...eraEvidence.values()],
     coverage: "retained_characters",
-    note: journeys.find((journey) => journey?.note)?.note || "Bungie does not expose exact completion dates for most Triumphs."
+    note: journeys.find((journey) => journey?.note)?.note || "Played eras are verified from retained character activity."
   };
 }
 
@@ -633,6 +647,7 @@ function buildJourneyEvents(profile, journey) {
   const latestDate = journey?.latest?.period || profile?.account?.dateLastPlayed || null;
   const startTime = dateValue(startDate);
   const latestTime = dateValue(latestDate);
+  const eraEvidence = new Map((journey?.eras || []).map((era) => [era.date, era]));
   const events = destinyReleases.map((release) => {
     const releaseTime = dateValue(release.date);
     const relation = startTime && releaseTime < startTime
@@ -640,7 +655,19 @@ function buildJourneyEvents(profile, journey) {
       : latestTime && releaseTime > latestTime
         ? "after"
         : "active";
-    return { ...release, relation, verified: false };
+    const evidence = eraEvidence.get(release.date);
+    const participation = journey?.loading
+      ? "pending"
+      : evidence?.played
+        ? "played"
+        : "not-found";
+    return {
+      ...release,
+      relation,
+      participation,
+      samplePeriod: evidence?.samplePeriod || null,
+      verified: false
+    };
   });
 
   if (startDate) {
@@ -673,32 +700,35 @@ function renderJourney(profile, journey) {
   const events = buildJourneyEvents(profile, journey);
   const startDate = journey?.start?.period || null;
   const latestDate = journey?.latest?.period || profile.account.dateLastPlayed || null;
-  const activeReleases = events.filter((event) => !event.verified && event.relation === "active").length;
+  const releaseEvents = events.filter((event) => !event.verified);
+  const playedReleases = releaseEvents.filter((event) => event.participation === "played").length;
 
   document.querySelector("#journey-start").textContent = startDate ? formatTimelineDate(startDate) : journey?.loading ? "Scanning archive" : "Unavailable";
   document.querySelector("#journey-span").textContent = startDate && latestDate ? formatJourneySpan(startDate, latestDate) : "Awaiting history";
-  document.querySelector("#journey-era-count").textContent = startDate ? `${activeReleases} releases` : "Pending";
+  document.querySelector("#journey-era-count").textContent = startDate ? `${playedReleases} of ${releaseEvents.length}` : "Pending";
   document.querySelector("#journey-status").textContent = journey?.loading
-    ? "Tracing the earliest retained activity across this scope"
+    ? "Checking retained activity across each release era"
     : journey?.error
       ? journey.error
       : startDate
-        ? "Bungie-verified activity anchors with the complete Destiny 2 release chronology"
+        ? `${playedReleases} release era${playedReleases === 1 ? " has" : "s have"} retained activity evidence`
         : "Open this timeline to resolve the earliest retained activity";
   document.querySelector("#journey-note").textContent = journey?.note
-    || "Bungie does not expose exact completion dates for most Triumphs or deleted-character history.";
+    || "Played eras are verified from retained character activity; deleted-character history is unavailable.";
 
   timeline.innerHTML = events.map((event) => `
-    <li class="journey-event ${event.verified ? "verified" : "release"} ${event.relation}">
+    <li class="journey-event ${event.verified ? "verified" : "release"} ${event.relation} ${event.participation || ""}">
       <time datetime="${escapeHtml(String(event.date))}">${escapeHtml(formatTimelineDate(event.date, event.verified))}</time>
       <span class="journey-node" aria-hidden="true"></span>
       <article>
         <div>
           <span>${escapeHtml(event.kind)}</span>
-          ${event.verified ? "<b>Verified</b>" : event.relation === "active" ? "<b>Active era</b>" : ""}
+          ${event.verified
+            ? "<b>Verified</b>"
+            : `<b>${event.participation === "played" ? "Played" : event.participation === "pending" ? "Checking activity" : "No activity found"}</b>`}
         </div>
         <h4>${escapeHtml(event.title)}</h4>
-        <p>${escapeHtml(event.detail)}</p>
+        <p>${escapeHtml(event.samplePeriod ? `${event.detail} Activity recorded ${formatTimelineDate(event.samplePeriod, true)}.` : event.detail)}</p>
       </article>
     </li>
   `).join("");

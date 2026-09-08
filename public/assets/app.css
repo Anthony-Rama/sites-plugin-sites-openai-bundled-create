@@ -1650,6 +1650,16 @@ button:disabled {
   transform: none;
 }
 
+.journey-legend .is-played::before {
+  background: var(--gold-bright);
+  box-shadow: 0 0 9px rgba(238, 205, 113, 0.42);
+}
+
+.journey-legend .is-unplayed::before {
+  border-color: var(--dim);
+  opacity: 0.7;
+}
+
 .journey-timeline {
   display: grid;
   margin: 0;
@@ -1670,6 +1680,11 @@ button:disabled {
 .journey-event.after {
   opacity: 0.45;
   filter: saturate(0.45);
+}
+
+.journey-event.not-found:not(.before):not(.after) {
+  opacity: 0.62;
+  filter: saturate(0.55);
 }
 
 .journey-event > time {
@@ -1719,6 +1734,11 @@ button:disabled {
   animation: status-pulse 1.8s ease-in-out infinite;
 }
 
+.journey-event.release.played .journey-node::after {
+  background: var(--gold-bright);
+  box-shadow: 0 0 12px rgba(238, 205, 113, 0.48);
+}
+
 .journey-event article {
   position: relative;
   min-width: 0;
@@ -1735,6 +1755,10 @@ button:disabled {
   background: linear-gradient(90deg, rgba(121, 215, 242, 0.09), rgba(15, 18, 20, 0.9) 38%);
 }
 
+.journey-event.release.played article {
+  background: linear-gradient(90deg, rgba(215, 183, 101, 0.11), rgba(15, 18, 20, 0.9) 38%);
+}
+
 .journey-event article > div {
   display: flex;
   align-items: center;
@@ -1748,8 +1772,13 @@ button:disabled {
   text-transform: uppercase;
 }
 
-.journey-event.release.active article b {
+.journey-event.release.played article b {
   color: var(--gold-bright);
+}
+
+.journey-event.release.not-found article b,
+.journey-event.release.pending article b {
+  color: var(--muted);
 }
 
 .journey-event h4 {

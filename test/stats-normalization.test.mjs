@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   default as worker,
   enforceRateLimit,
+  findActivityInRange,
   findOldestRecordedActivity,
   normalizeHistoricalStats,
   parseBungieName,
@@ -111,6 +112,31 @@ test("oldest activity lookup finds the final populated history page", async () =
   }
 });
 
+test("activity range lookup finds evidence inside an era and rejects gaps", async () => {
+  const pages = [
+    [{ period: "2024-07-10T12:00:00Z" }, { period: "2024-06-10T12:00:00Z" }],
+    [{ period: "2023-11-15T12:00:00Z" }, { period: "2023-03-03T12:00:00Z" }],
+    [{ period: "2022-01-10T12:00:00Z" }]
+  ];
+  const loadPage = async (page) => pages[page] || [];
+
+  const played = await findActivityInRange(
+    loadPage,
+    pages.length - 1,
+    Date.parse("2023-02-28T00:00:00Z"),
+    Date.parse("2024-06-04T00:00:00Z")
+  );
+  const absent = await findActivityInRange(
+    loadPage,
+    pages.length - 1,
+    Date.parse("2022-02-22T00:00:00Z"),
+    Date.parse("2023-02-28T00:00:00Z")
+  );
+
+  assert.equal(played.period, "2023-11-15T12:00:00Z");
+  assert.equal(absent, null);
+});
+
 test("account character histories aggregate additive values", () => {
   const history = normalizeHistoricalStats({
     characters: [
@@ -158,13 +184,19 @@ test("journey timeline combines verified endpoints with every release era", () =
   guardian.exotics = { status: "ready", acquired: 125, total: 200 };
   const events = buildJourneyEvents(guardian, {
     start: { period: "2019-02-10T12:00:00Z", name: "First mission", className: "Titan", mode: "Story" },
-    latest: { period: "2026-08-12T12:00:00Z" }
+    latest: { period: "2026-08-12T12:00:00Z" },
+    eras: [
+      { date: "2019-10-01", played: true, samplePeriod: "2020-02-01T12:00:00Z" },
+      { date: "2024-06-04", played: false, samplePeriod: null }
+    ]
   });
 
   assert.equal(events.filter((event) => !event.verified).length, 14);
   assert.equal(events[0].title, "Destiny 2");
   assert.equal(events.find((event) => event.title === "Curse of Osiris").relation, "before");
   assert.equal(events.find((event) => event.title === "The Final Shape").relation, "active");
+  assert.equal(events.find((event) => event.title === "Shadowkeep").participation, "played");
+  assert.equal(events.find((event) => event.title === "The Final Shape").participation, "not-found");
   assert.deepEqual(deriveCareerMilestones(guardian).map((item) => item.title), [
     "50 raid clears",
     "25 dungeon clears",

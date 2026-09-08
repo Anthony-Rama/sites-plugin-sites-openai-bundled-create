@@ -12,8 +12,8 @@ const EXTRA_HISTORY_MODES = ["14", "19", "63", "82"];
 const CACHE_TTL_MS = 45_000;
 const JOURNEY_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 const MANIFEST_TTL_MS = 12 * 60 * 60 * 1000;
-const JOURNEY_PAGE_SIZE = 50;
-const JOURNEY_MAX_PAGE = 511;
+const JOURNEY_PAGE_SIZE = 250;
+const JOURNEY_MAX_PAGE = 255;
 const SEARCH_LIMIT = 10;
 const RATE_LIMIT_WINDOW_MS = 60_000;
 const RATE_LIMIT_REQUESTS = 30;
@@ -61,6 +61,22 @@ const slotOrder = [
   "Ships",
   "Emblems",
   "Finishers"
+];
+const RELEASE_ERA_DATES = [
+  "2017-09-06",
+  "2017-12-05",
+  "2018-05-08",
+  "2018-09-04",
+  "2019-10-01",
+  "2020-11-10",
+  "2022-02-22",
+  "2023-02-28",
+  "2024-06-04",
+  "2025-07-15",
+  "2025-09-09",
+  "2025-12-02",
+  "2026-03-03",
+  "2026-06-09"
 ];
 
 const jsonCache = new Map();
@@ -264,27 +280,85 @@ async function handleJourney(request, env) {
   const body = await readJson(request);
   const membershipType = parseMembershipType(body.membershipType, false);
   const membershipId = parseMembershipId(body.membershipId);
-  const cacheKey = `journey:v1:${membershipType}:${membershipId}`;
+  const requestedCharacters = parseJourneyCharacters(body.characters);
+  const characterKey = requestedCharacters.map((character) => character.id).sort().join(",");
+  const cacheKey = `journey:v3:${membershipType}:${membershipId}:${characterKey}`;
   const journey = await cached(cacheKey, async () => {
-    const result = await bungieFetch(env, `/Destiny2/${membershipType}/Profile/${membershipId}/?components=100,200`);
-    const profile = result.Response || {};
-    const characterData = profile?.characters?.data || {};
-    const characterStarts = (await Promise.allSettled(Object.entries(characterData).map(([characterId, character]) => (
-      findOldestRecordedActivity(env, membershipType, membershipId, characterId, character)
-    ))))
-      .filter((entry) => entry.status === "fulfilled" && entry.value)
-      .map((entry) => entry.value)
+    const readers = requestedCharacters.map((character) => ({
+      characterId: character.id,
+      character,
+      pages: new Map(),
+      journey: null
+    }));
+    const initialScans = await Promise.allSettled(readers.map((reader) => (
+      inspectCharacterActivityHistory(
+        env,
+        membershipType,
+        membershipId,
+        reader.characterId,
+        reader.character,
+        [],
+        reader.pages
+      )
+    )));
+    for (let index = 0; index < readers.length; index += 1) {
+      const scan = initialScans[index];
+      if (scan.status === "fulfilled") readers[index].journey = scan.value;
+    }
+
+    readers.sort((left, right) => (
+      Date.parse(left.journey?.start?.period || "") - Date.parse(right.journey?.start?.period || "")
+      || (left.journey?.lastPage ?? Number.MAX_SAFE_INTEGER) - (right.journey?.lastPage ?? Number.MAX_SAFE_INTEGER)
+    ));
+    let missingDates = [...RELEASE_ERA_DATES];
+    for (const reader of readers) {
+      if (!missingDates.length) break;
+      if (!reader.journey) continue;
+      const coverage = await inspectCharacterActivityHistory(
+        env,
+        membershipType,
+        membershipId,
+        reader.characterId,
+        reader.character,
+        missingDates,
+        reader.pages
+      ).catch(() => null);
+      if (!coverage) continue;
+      reader.journey = { ...reader.journey, eras: coverage.eras };
+      const newlyCovered = new Set(coverage.eras.filter((era) => era.played).map((era) => era.date));
+      missingDates = missingDates.filter((date) => !newlyCovered.has(date));
+    }
+    const characterJourneys = readers.map((reader) => reader.journey).filter(Boolean);
+
+    const rawStarts = characterJourneys
+      .map((entry) => entry.start)
+      .filter(Boolean)
       .sort((a, b) => Date.parse(a.period) - Date.parse(b.period));
-    const latestPeriod = profile?.profile?.data?.dateLastPlayed
-      || Object.values(characterData).map((character) => character.dateLastPlayed).filter(Boolean).sort().at(-1)
-      || null;
+    const characterStarts = rawStarts.map(sanitizeActivityStart);
+    const eras = RELEASE_ERA_DATES.map((date) => {
+      const samples = characterJourneys
+        .flatMap((entry) => entry.eras || [])
+        .filter((era) => era.date === date && era.played && era.samplePeriod)
+        .sort((a, b) => Date.parse(a.samplePeriod) - Date.parse(b.samplePeriod));
+      return {
+        date,
+        played: samples.length > 0,
+        samplePeriod: samples[0]?.samplePeriod || null
+      };
+    });
+    const latestPeriod = characterJourneys
+      .map((entry) => entry.newestPeriod)
+      .filter(Boolean)
+      .sort()
+      .at(-1) || null;
 
     return {
       start: characterStarts[0] || null,
       latest: latestPeriod ? { period: latestPeriod, label: "Latest recorded activity" } : null,
       characterStarts,
+      eras,
       coverage: "retained_characters",
-      note: "Bungie activity history covers retained characters. Deleted characters and most achievement completion dates are not exposed."
+      note: "Played eras are verified from retained character activity. Deleted-character history and most achievement completion dates are not exposed."
     };
   }, JOURNEY_CACHE_TTL_MS);
 
@@ -292,14 +366,32 @@ async function handleJourney(request, env) {
 }
 
 async function findOldestRecordedActivity(env, membershipType, membershipId, characterId, character) {
-  const pages = new Map();
+  const journey = await inspectCharacterActivityHistory(
+    env,
+    membershipType,
+    membershipId,
+    characterId,
+    character,
+    []
+  );
+  return journey?.start ? sanitizeActivityStart(journey.start) : null;
+}
+
+async function inspectCharacterActivityHistory(
+  env,
+  membershipType,
+  membershipId,
+  characterId,
+  character,
+  eraDates,
+  pages = new Map()
+) {
   const loadPage = async (page) => {
     if (!pages.has(page)) {
-      const result = await bungieFetch(
+      pages.set(page, bungieFetch(
         env,
         `/Destiny2/${membershipType}/Account/${membershipId}/Character/${characterId}/Stats/Activities/?count=${JOURNEY_PAGE_SIZE}&page=${page}`
-      );
-      pages.set(page, Array.isArray(result.Response?.activities) ? result.Response.activities : []);
+      ).then((result) => Array.isArray(result.Response?.activities) ? result.Response.activities : []));
     }
     return pages.get(page);
   };
@@ -329,20 +421,70 @@ async function findOldestRecordedActivity(env, membershipType, membershipId, cha
 
   const oldest = (await loadPage(lastPage)).at(-1);
   if (!oldest?.period) return null;
+  const newestTime = Date.parse(newestPage[0]?.period || "");
+  const oldestTime = Date.parse(oldest.period);
   const details = oldest.activityDetails || {};
-  const referenceHash = details.directorActivityHash || details.referenceId;
-  const definition = referenceHash
-    ? await getDefinition(env, "DestinyActivityDefinition", referenceHash).catch(() => null)
-    : null;
 
-  return {
+  const start = {
     period: oldest.period,
-    name: definition?.displayProperties?.name || "Earliest recorded deployment",
+    name: "Earliest recorded deployment",
     mode: activityModeNames.get(Number(details.mode)) || "Activity",
     characterId: String(characterId),
-    className: classNames.get(Number(character?.classType)) || "Unknown",
+    className: character?.className || classNames.get(Number(character?.classType)) || "Unknown",
     truncated
   };
+  const newestPeriod = newestPage[0]?.period || null;
+  if (!eraDates.length) return { start, eras: [], lastPage, newestPeriod };
+
+  const eras = await Promise.all(eraDates.map(async (date) => {
+    const index = RELEASE_ERA_DATES.indexOf(date);
+    const startTime = Date.parse(`${date}T00:00:00Z`);
+    const endTime = index + 1 < RELEASE_ERA_DATES.length
+      ? Date.parse(`${RELEASE_ERA_DATES[index + 1]}T00:00:00Z`)
+      : Number.POSITIVE_INFINITY;
+    if (startTime > newestTime || endTime <= oldestTime) {
+      return { date, played: false, samplePeriod: null };
+    }
+    const sample = await findActivityInRange(
+      loadPage,
+      lastPage,
+      startTime,
+      endTime
+    );
+    return { date, played: Boolean(sample), samplePeriod: sample?.period || null };
+  }));
+
+  return { start, eras, lastPage, newestPeriod };
+}
+
+function sanitizeActivityStart(start) {
+  return { ...start };
+}
+
+async function findActivityInRange(loadPage, lastPage, startTime, endTime) {
+  let low = 0;
+  let high = lastPage;
+  let candidatePage = null;
+
+  while (low <= high) {
+    const middle = Math.floor((low + high) / 2);
+    const page = await loadPage(middle);
+    const oldestTime = Date.parse(page.at(-1)?.period || "");
+    if (!Number.isFinite(oldestTime)) {
+      high = middle - 1;
+    } else if (oldestTime < endTime) {
+      candidatePage = middle;
+      high = middle - 1;
+    } else {
+      low = middle + 1;
+    }
+  }
+
+  if (candidatePage === null) return null;
+  return (await loadPage(candidatePage)).find((activity) => {
+    const period = Date.parse(activity?.period || "");
+    return Number.isFinite(period) && period >= startTime && period < endTime;
+  }) || null;
 }
 
 async function persistSummary(db, summary) {
@@ -1042,6 +1184,31 @@ function parseMembershipId(value) {
   return raw;
 }
 
+function parseJourneyCharacters(value) {
+  if (!Array.isArray(value) || value.length < 1 || value.length > 3) {
+    const error = new Error("One to three retained characters are required.");
+    error.status = 400;
+    error.code = "invalid_characters";
+    error.publicMessage = "The retained character list is invalid.";
+    throw error;
+  }
+  const allowedClasses = new Set(["Titan", "Hunter", "Warlock", "Unknown"]);
+  const seen = new Set();
+  return value.map((character) => {
+    const id = String(character?.id || "").trim();
+    if (!/^\d{5,24}$/.test(id) || seen.has(id)) {
+      const error = new Error("Invalid or duplicate character ID.");
+      error.status = 400;
+      error.code = "invalid_characters";
+      error.publicMessage = "The retained character list is invalid.";
+      throw error;
+    }
+    seen.add(id);
+    const className = allowedClasses.has(character?.className) ? character.className : "Unknown";
+    return { id, className };
+  });
+}
+
 function ensureConfigured(env) {
   if (!getApiKey(env)) {
     const error = new Error("BUNGIE_API_KEY is not configured.");
@@ -1399,7 +1566,7 @@ function renderIndex(origin) {
             <strong id="journey-span">Pending</strong>
           </article>
           <article>
-            <span>Release eras crossed</span>
+            <span>Eras with activity</span>
             <strong id="journey-era-count">Pending</strong>
           </article>
         </div>
@@ -1412,7 +1579,8 @@ function renderIndex(origin) {
               </div>
               <div class="journey-legend" aria-label="Timeline legend">
                 <span class="is-verified">Guardian record</span>
-                <span class="is-expansion">World release</span>
+                <span class="is-played">Played</span>
+                <span class="is-unplayed">No activity found</span>
               </div>
             </div>
             <ol class="journey-timeline" id="journey-timeline"></ol>
@@ -1449,6 +1617,7 @@ function escapeHtmlAttribute(value) {
 
 export {
   enforceRateLimit,
+  findActivityInRange,
   findOldestRecordedActivity,
   normalizeHistoricalStats,
   parseBungieName,
