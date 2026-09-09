@@ -3,6 +3,14 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
+  "homepage": "https://guardian-field-ledger.anthony-rama-6394.chatgpt.site/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Anthony-Rama/guardian-field-ledger.git"
+  },
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "build": "node scripts/build.mjs",
     "dev": "node scripts/dev.mjs",

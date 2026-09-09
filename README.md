@@ -2,7 +2,13 @@
 
 Guardian Field Ledger is a full-stack Destiny 2 analytics application. It safely aggregates public Bungie API data, resolves manifest hashes into human-readable gear and activity details, and stores compact profile snapshots so players can see how their account changes over time.
 
-The project is designed as a portfolio-quality example of the same engineering patterns used in operational dashboards: multiple upstream data sources, data normalization, durable history, visualization, privacy-aware auditing, graceful degradation, and accessible interaction.
+[![CI](https://github.com/Anthony-Rama/guardian-field-ledger/actions/workflows/ci.yml/badge.svg)](https://github.com/Anthony-Rama/guardian-field-ledger/actions/workflows/ci.yml)
+
+[Open the live application](https://guardian-field-ledger.anthony-rama-6394.chatgpt.site/)
+
+![Guardian Field Ledger](public/og.png)
+
+The project applies production-oriented patterns used in operational dashboards: multiple upstream data sources, data normalization, durable history, visualization, privacy-aware auditing, graceful degradation, and accessible interaction.
 
 ## Product capabilities
 
@@ -87,9 +93,12 @@ The tests cover input validation, Bungie stat aggregation, derived values, audit
 
 OAuth is intentionally left as a documented extension point. It would be required for private inventory or account actions and should be implemented with encrypted server-side token storage, explicit scopes, state/PKCE validation, and user-visible revocation.
 
-## Portfolio walkthrough
+## Project documentation
 
 - [Architecture and tradeoffs](docs/ARCHITECTURE.md)
 - [Security and accessibility review](docs/SECURITY.md)
 - [AI audit with accepted and rejected recommendations](docs/AI-AUDIT.md)
-- [Timed 5–10 minute video script](docs/VIDEO-WALKTHROUGH.md)
+
+## Project status
+
+Guardian Field Ledger is an independent fan project and is not affiliated with or endorsed by Bungie. Destiny and related names are trademarks of their respective owners.

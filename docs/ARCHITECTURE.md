@@ -51,7 +51,7 @@ Requests to Bungie use a timeout and short in-process cache. Manifest entities u
 
 ### Public read-only access instead of OAuth
 
-Public profiles demonstrate integration and normalization without collecting authorization grants. Private inventory and account actions would require OAuth, encrypted token storage, explicit scopes, revocation, and stronger user identity controls. Keeping that boundary out of the first release reduces both risk and demo setup.
+Public profiles demonstrate integration and normalization without collecting authorization grants. Private inventory and account actions would require OAuth, encrypted token storage, explicit scopes, revocation, and stronger user identity controls. Keeping that boundary out of the first release reduces risk and operational complexity.
 
 ### Compact relational snapshots instead of raw JSON archives
 
@@ -59,12 +59,8 @@ Storing full Bungie responses would simplify replay, but it would increase reten
 
 ### Worker-compatible JavaScript instead of a larger framework
 
-The product uses a small Worker entry point and browser module because its main complexity is integration and data modeling. The code remains deployable to an edge runtime and keeps the system easy to trace during a code review. A larger multi-team product could move the UI to a component framework without changing the API or repository contracts.
+The product uses a small Worker entry point and browser module because its main complexity is integration and data modeling. The code remains deployable to an edge runtime and keeps request behavior easy to trace and diagnose. A larger multi-team product could move the UI to a component framework without changing the API or repository contracts.
 
 ### SQLite locally and D1 when hosted
 
 Both implementations use the same prepared-statement interface. This keeps local setup simple while preserving managed, durable storage in production. The local adapter is intentionally small and tested against the real repository path.
-
-## Educational-technology analogy
-
-The domain is Destiny, but the architecture maps directly to a student dashboard. Bungie profile, activity, clan, and manifest endpoints stand in for SIS, attendance, feedback, and directory systems. The normalization layer creates a stable internal model; the snapshot store enables longitudinal trends; the audit trail supports operational review. In a school context, the same design would add SSO, role-based authorization, field-level privacy rules, and retention policies before handling student records.

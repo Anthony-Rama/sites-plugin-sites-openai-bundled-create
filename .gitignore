@@ -4,4 +4,9 @@ dist/
 node_modules/
 work/
 *.log
-
+*.ses
+.codex-finalizer/
+.doc-build/
+.slides-build/
+deliverables/
+outputs/
